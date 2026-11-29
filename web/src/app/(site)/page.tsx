@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { APP_NAME } from "@/lib/brand";
-import { PACKS, EXTRA_GUESTS_BLOCK, EXTRA_GUESTS_PRICE_PAISE, rupees } from "@/lib/packs";
+import { PACKS } from "@/lib/packs";
 import { Mandala } from "@/components/motifs/Mandala";
 import { Namaste } from "@/components/motifs/Namaste";
 import { ArchFrame, CornerFlourish, LotusDivider, MarigoldToran } from "@/components/motifs/Ornaments";
@@ -126,14 +126,17 @@ export default function Landing() {
       {/* ------------------------------------------------ packs */}
       <section id="packs" className="paper scroll-mt-4 px-5 py-20 sm:px-8">
         <Heading kicker="One payment per wedding" title="Choose your celebration" />
-        <p className="mx-auto mt-4 max-w-xl text-center text-ink-soft">Prices include GST. No subscriptions, no per-guest fees. Set up everything first - pay only when you&apos;re ready to invite guests.</p>
+        <p className="mx-auto mt-4 max-w-xl text-center text-ink-soft">One payment for the whole wedding - no subscriptions, no per-guest fees. You&apos;ll see launch prices when you begin, and you can set everything up before paying.</p>
         <div className="mx-auto mt-12 grid max-w-6xl gap-5 lg:grid-cols-3">
           {PACKS.map((p) => (
             <div key={p.id} className={`${p.featured ? "card-dark lg:-mt-4 lg:mb-4" : "card-royal"} flex flex-col p-8`}>
               {p.featured && <span className="mb-3 self-start rounded-full bg-gold-light/15 px-3 py-1 font-royal text-[10px] tracking-[0.25em] text-gold-light ring-1 ring-gold-light/40">MOST LOVED</span>}
               <h3 className={`font-display text-4xl font-semibold ${p.featured ? "text-gold-light" : "text-primary"}`}>{p.name}</h3>
               <p className={p.featured ? "text-primary-ink/75" : "text-ink-soft"}>{p.tagline}</p>
-              <p className={`mt-6 font-display text-5xl font-semibold ${p.featured ? "foil" : "text-ink"}`}>{rupees(p.pricePaise)}</p>
+              <div className={`mt-6 flex gap-6 border-y py-4 ${p.featured ? "border-gold-light/25" : "border-line-soft"}`}>
+                <div><p className={`font-display text-3xl font-semibold ${p.featured ? "foil" : "text-ink"}`}>{p.guests}</p><p className={`text-xs uppercase tracking-wider ${p.featured ? "text-primary-ink/60" : "text-ink-soft"}`}>guests</p></div>
+                <div><p className={`font-display text-3xl font-semibold ${p.featured ? "foil" : "text-ink"}`}>{p.photos === null ? "Unlimited" : p.photos}</p><p className={`text-xs uppercase tracking-wider ${p.featured ? "text-primary-ink/60" : "text-ink-soft"}`}>photos</p></div>
+              </div>
               <ul className="mt-6 flex-1 space-y-2.5">
                 {p.highlights.map((h) => (
                   <li key={h} className="flex items-start gap-2.5">
@@ -149,7 +152,7 @@ export default function Landing() {
           ))}
         </div>
         <p className="mt-8 text-center text-sm text-ink-soft">
-          More guests? Add {EXTRA_GUESTS_BLOCK} at a time for {rupees(EXTRA_GUESTS_PRICE_PAISE)}. Upgrade any time - you only pay the difference.
+          Need more guests or photo space? Add them any time. Upgrade whenever you like - you only pay the difference.
         </p>
       </section>
 

@@ -12,6 +12,8 @@ export type Wedding = {
   status: "draft" | "active" | "archived";
   pack_id: "shagun" | "utsav" | "shahi" | null;
   guest_cap: number;
+  photo_cap: number | null;
+  photos_used: number;
   welcome_note: string | null;
   family_line: string | null;
 };

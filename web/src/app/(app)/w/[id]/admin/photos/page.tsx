@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { api, friendly } from "@/lib/client/api";
@@ -57,6 +58,17 @@ function Photos() {
         </div>
         <button className="btn btn-sm btn-primary" onClick={() => setCamera(true)}><IconCamera className="h-4 w-4" /> Add</button>
       </div>
+      {b.wedding.photo_cap !== null && (
+        <div className="mx-4 mt-3 rounded-2xl bg-surface p-3 ring-1 ring-line-soft">
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-ink">{b.wedding.photos_used} of {b.wedding.photo_cap} photos used</span>
+            {can(b.me, "billing") && <Link href={`/w/${b.wedding.id}/admin/billing`} className="text-primary underline">Add space</Link>}
+          </div>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-gold-pale">
+            <div className={`h-full rounded-full ${b.wedding.photos_used / b.wedding.photo_cap > 0.9 ? "bg-danger" : "bg-primary"}`} style={{ width: `${Math.min(100, (b.wedding.photos_used / Math.max(1, b.wedding.photo_cap)) * 100)}%` }} />
+          </div>
+        </div>
+      )}
       <div className="no-scrollbar sticky top-[76px] z-10 mt-4 flex gap-2 overflow-x-auto bg-bg/90 px-4 py-2 backdrop-blur" role="tablist">
         <button role="tab" className="chip" aria-selected={tab === "all"} onClick={() => setTab("all")}>All</button>
         {b.functions.map((f) => <button key={f.id} role="tab" className="chip" aria-selected={tab === f.id} onClick={() => setTab(f.id)}>{f.name}</button>)}

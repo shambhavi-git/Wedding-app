@@ -48,6 +48,7 @@ const MESSAGES: Record<string, string> = {
   not_member: "You're not part of this wedding.",
   member_not_found: "We couldn't find that person.",
   media_not_found: "That photo isn't available any more.",
+  photo_limit_reached: "The wedding's photo space is full. The family can add more from their cockpit.",
   pick_function: "Which function is this photo from?",
   upload_missing: "The photo didn't finish uploading. Retrying…",
   file_rejected: "This file couldn't be used. Please try another photo.",

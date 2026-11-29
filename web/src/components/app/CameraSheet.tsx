@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBundle } from "@/lib/client/wedding";
 import { enqueue, useUploadQueue } from "@/lib/client/uploads";
 import { functionForTime } from "@/lib/client/timing";
-import { sectionLive } from "@/lib/client/types";
+import { isAdmin, sectionLive } from "@/lib/client/types";
 import { useToast } from "@/components/ui/kit";
 import { IconCamera, IconImage, IconRefresh, IconSparkle, IconX } from "@/components/motifs/Icons";
 
@@ -117,8 +117,12 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
     return new Promise((r) => c.toBlob(r, "image/jpeg", 0.92));
   }
 
+  const cap = b.wedding.photo_cap;
+  const full = cap !== null && cap !== undefined && (b.wedding.photos_used ?? 0) + sent >= cap;
+
   async function shoot() {
     if (!fnId) return setPicker(true);
+    if (full) return;
     setFlash(true);
     setTimeout(() => setFlash(false), 180);
     navigator.vibrate?.(12);
@@ -165,7 +169,11 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
       <div className="relative flex-1 overflow-hidden">
         <video ref={videoRef} playsInline muted autoPlay className={`h-full w-full object-cover ${facing === "user" ? "-scale-x-100" : ""}`} />
         {flash && <div className="absolute inset-0 bg-white" style={{ animation: "fade 0.18s ease reverse" }} />}
-        {!gallery || !b.functions.length ? (
+        {full ? (
+          <Overlay title="Photo space is full" body={isAdmin(b.me) ? `This wedding has used all ${cap} photos in its pack. Add more space from Pack & payments.` : "This wedding's photo space is full. Please let the family know - they can add more."}>
+            {isAdmin(b.me) && <a href={`/w/${b.wedding.id}/admin/billing`} className="btn btn-gold mt-5">Add photo space</a>}
+          </Overlay>
+        ) : !gallery || !b.functions.length ? (
           <Overlay title={!gallery ? "The gallery isn't open yet" : "No functions yet"} body={!gallery ? "The family hasn't opened the photo gallery." : "The gallery opens once the family adds the functions."} />
         ) : status === "starting" ? (
           <Overlay title="Opening the camera…" />

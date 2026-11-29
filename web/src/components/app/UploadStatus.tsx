@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useBundle } from "@/lib/client/wedding";
+import { friendly, ApiError } from "@/lib/client/api";
 import { discard, retryAll, setFunction, useUploadQueue } from "@/lib/client/uploads";
 import { Sheet } from "@/components/ui/kit";
 import { IconRefresh, IconUpload } from "@/components/motifs/Icons";
@@ -60,7 +61,10 @@ export function UploadStatus() {
         {q.failed.length > 0 && (
           <div className="card mb-3 p-4">
             <p className="font-display text-lg font-semibold text-ink">{q.failed.length} couldn&apos;t upload</p>
-            <p className="text-sm text-ink-soft">They&apos;re still saved on your phone.</p>
+            <p className="text-sm text-ink-soft">
+              {q.failed.some((f) => f.error === "photo_limit_reached") ? friendly(new ApiError("photo_limit_reached", 409)) + " " : ""}
+              They&apos;re still saved on your phone.
+            </p>
             <button className="btn btn-sm btn-primary mt-3" onClick={() => void retryAll()}><IconRefresh className="h-4 w-4" /> Try again</button>
           </div>
         )}

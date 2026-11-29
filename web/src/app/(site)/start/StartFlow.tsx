@@ -5,26 +5,27 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { api, friendly } from "@/lib/client/api";
 import { confirmDemo, startCheckout } from "@/lib/client/pay";
-import { EXTRA_GUESTS_BLOCK, EXTRA_GUESTS_PRICE_PAISE, PACKS, packById, rupees, type PackId } from "@/lib/packs";
+import { EXTRA_GUESTS_BLOCK, EXTRA_GUESTS_PRICE_PAISE, EXTRA_PHOTOS_BLOCK, EXTRA_PHOTOS_PRICE_PAISE, packById, rupees, type PackId } from "@/lib/packs";
+import { PackPicker, packTotal } from "@/components/shared/PackPicker";
 import { APP_NAME } from "@/lib/brand";
 import { SignInForm } from "@/components/shared/SignInForm";
 import { Field, Monogram, PetalBurst, Sheet, Spinner } from "@/components/ui/kit";
 import { MarigoldToran, LotusDivider } from "@/components/motifs/Ornaments";
-import { IconCheck, IconChevronLeft, IconLock, IconPlus } from "@/components/motifs/Icons";
+import { IconCheck, IconChevronLeft, IconLock } from "@/components/motifs/Icons";
 
 type Me = { user: { id: string; isAnonymous: boolean; email: string | null; phone: string | null; profile: { full_name: string; email: string | null; phone: string | null } | null } | null; weddings: { id: string; role: string; status: string }[] };
 
 const STEPS = ["You", "The couple", "Your pack", "Payment"] as const;
 const SAVE = "jh:start";
 
-type Draft = { coupleOne: string; coupleTwo: string; startsOn: string; endsOn: string; city: string; packId: PackId; extra: number; weddingId?: string };
+type Draft = { coupleOne: string; coupleTwo: string; startsOn: string; endsOn: string; city: string; packId: PackId; extra: number; photos: number; weddingId?: string };
 
 export function StartFlow() {
   const router = useRouter();
   const params = useSearchParams();
   const [me, setMe] = useState<Me | null>(null);
   const [step, setStep] = useState(0);
-  const [draft, setDraft] = useState<Draft>({ coupleOne: "", coupleTwo: "", startsOn: "", endsOn: "", city: "", packId: "utsav", extra: 0 });
+  const [draft, setDraft] = useState<Draft>({ coupleOne: "", coupleTwo: "", startsOn: "", endsOn: "", city: "", packId: "utsav", extra: 0, photos: 0 });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [demoOrder, setDemoOrder] = useState<{ orderId: string; amountPaise: number } | null>(null);
@@ -54,7 +55,8 @@ export function StartFlow() {
   }, [draft]);
 
   const pack = packById(draft.packId)!;
-  const total = pack.pricePaise + draft.extra * EXTRA_GUESTS_PRICE_PAISE;
+  const photoBlocks = pack.photos === null ? 0 : draft.photos ?? 0;
+  const total = packTotal(draft.packId, null, draft.extra, photoBlocks);
   const set = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
 
   async function refreshMe() {
@@ -100,7 +102,7 @@ export function StartFlow() {
     setError(null);
     setBusy(true);
     try {
-      const r = await startCheckout(draft.weddingId, draft.packId, draft.extra, {
+      const r = await startCheckout(draft.weddingId, draft.packId, draft.extra, photoBlocks, {
         name: me?.user?.profile?.full_name,
         email: me?.user?.profile?.email ?? me?.user?.email,
         phone: me?.user?.profile?.phone,
@@ -189,45 +191,15 @@ export function StartFlow() {
 
             {step === 2 && (
               <section className="page">
-                <Title k="Your pack" t="Choose your celebration" s="One payment for the whole wedding. Upgrade any time - you only pay the difference." />
-                <div className="space-y-3" role="radiogroup" aria-label="Pack">
-                  {PACKS.map((p) => {
-                    const on = draft.packId === p.id;
-                    return (
-                      <button key={p.id} role="radio" aria-checked={on} onClick={() => set({ packId: p.id })}
-                        className={`w-full rounded-3xl p-5 text-left transition-all ${on ? "card-dark" : "card"}`}>
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className={`font-display text-[28px] font-semibold ${on ? "text-gold-light" : "text-primary"}`}>{p.name}</span>
-                              {p.featured && <span className={`rounded-full px-2 py-0.5 font-royal text-[9px] tracking-[0.2em] ${on ? "bg-gold-light/15 text-gold-light" : "bg-gold-pale text-gold-deep"}`}>MOST LOVED</span>}
-                            </div>
-                            <p className={`text-sm ${on ? "text-primary-ink/75" : "text-ink-soft"}`}>{p.tagline} · up to {p.guests} guests</p>
-                          </div>
-                          <span className={`font-display text-2xl font-semibold ${on ? "foil" : "text-ink"}`}>{rupees(p.pricePaise)}</span>
-                        </div>
-                        {on && (
-                          <ul className="mt-4 grid gap-1.5">
-                            {p.highlights.map((h) => (
-                              <li key={h} className="flex items-start gap-2 text-[15px] text-primary-ink/90"><IconCheck className="mt-1 h-4 w-4 flex-none text-gold-light" />{h}</li>
-                            ))}
-                          </ul>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="card mt-4 flex items-center justify-between gap-3 p-4">
-                  <div>
-                    <p className="font-display text-xl font-semibold text-primary">Extra guests</p>
-                    <p className="text-sm text-ink-soft">{EXTRA_GUESTS_BLOCK} more for {rupees(EXTRA_GUESTS_PRICE_PAISE)} each block</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button aria-label="Fewer" className="grid h-10 w-10 place-items-center rounded-full bg-surface ring-1 ring-line disabled:opacity-40" disabled={draft.extra === 0} onClick={() => set({ extra: draft.extra - 1 })}>−</button>
-                    <span className="w-14 text-center font-display text-xl">{draft.extra ? `+${draft.extra * EXTRA_GUESTS_BLOCK}` : "0"}</span>
-                    <button aria-label="More" className="grid h-10 w-10 place-items-center rounded-full bg-surface ring-1 ring-line disabled:opacity-40" disabled={draft.extra >= 10} onClick={() => set({ extra: draft.extra + 1 })}><IconPlus className="h-4 w-4" /></button>
-                  </div>
-                </div>
+                <Title k="Your pack" t="Choose your celebration" s="One payment for the whole wedding, no hidden charges. Upgrade any time - you only pay the difference." />
+                <PackPicker
+                  selected={draft.packId}
+                  onSelect={(id) => set({ packId: id })}
+                  extraGuests={draft.extra}
+                  setExtraGuests={(n) => set({ extra: n })}
+                  extraPhotos={draft.photos ?? 0}
+                  setExtraPhotos={(n) => set({ photos: n })}
+                />
                 <button className="btn btn-primary btn-block mt-6" onClick={() => setStep(3)}>Continue · {rupees(total)}</button>
               </section>
             )}
@@ -244,8 +216,10 @@ export function StartFlow() {
                     </div>
                   </div>
                   <div className="hairline my-5" />
-                  <Line label={`${pack.name} pack · up to ${pack.guests} guests`} value={rupees(pack.pricePaise)} />
-                  {draft.extra > 0 && <Line label={`Extra ${draft.extra * EXTRA_GUESTS_BLOCK} guests`} value={rupees(draft.extra * EXTRA_GUESTS_PRICE_PAISE)} />}
+                  <Line label={`${pack.name} pack · ${pack.guests} guests · ${pack.photos === null ? "unlimited" : pack.photos} photos`} value={rupees(pack.pricePaise)} />
+                  <p className="-mt-1 mb-1 text-right text-xs text-ink-faint">Launch offer · regular <span className="line-through">{rupees(pack.listPricePaise)}</span></p>
+                  {draft.extra > 0 && <Line label={`${draft.extra * EXTRA_GUESTS_BLOCK} more guests`} value={rupees(draft.extra * EXTRA_GUESTS_PRICE_PAISE)} />}
+                  {photoBlocks > 0 && <Line label={`${photoBlocks * EXTRA_PHOTOS_BLOCK} more photos`} value={rupees(photoBlocks * EXTRA_PHOTOS_PRICE_PAISE)} />}
                   <div className="hairline my-4" />
                   <Line label="Total (incl. GST)" value={rupees(total)} strong />
                 </div>

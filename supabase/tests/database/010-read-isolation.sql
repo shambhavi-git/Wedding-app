@@ -118,7 +118,7 @@ select is((select count(*)::int from public.memberships where role = 'guest'), 4
 
 -- Catalogue tables are readable by any signed-in user, never by anon.
 select tests.login('outsider');
-select is((select count(*)::int from public.features), 8, 'the feature catalogue is readable (admin centre)');
+select is((select count(*)::int from public.features), 10, 'the feature catalogue is readable (admin centre)');
 select ok((select count(*) from public.pack_features) > 0, 'pack contents are readable');
 select tests.login_anon();
 select throws_ok('select count(*) from public.features', '42501', null, 'anon cannot read the catalogue');

@@ -38,9 +38,10 @@ export async function startCheckout(
   weddingId: string,
   packId: string,
   extraGuestBlocks: number,
+  extraPhotoBlocks: number,
   prefill: { name?: string; email?: string | null; phone?: string | null; description: string },
 ): Promise<{ demo: Order } | { paid: true }> {
-  const order = await api<Order>(`/api/w/${weddingId}/checkout`, { body: { packId, extraGuestBlocks } });
+  const order = await api<Order>(`/api/w/${weddingId}/checkout`, { body: { packId, extraGuestBlocks, extraPhotoBlocks } });
   if (order.provider === "demo") return { demo: order };
   await loadRazorpay();
   await new Promise<void>((resolve, reject) => {

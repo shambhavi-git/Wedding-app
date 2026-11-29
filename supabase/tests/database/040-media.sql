@@ -199,5 +199,22 @@ select throws_ok(format('select public.move_media(%L, %L, %L)', tests.w('a'), te
 reset role;
 select is((select function_id from public.media where id = tests.m('a', 't1')), tests.f('a', 'haldi'), 'the photo is now in the haldi');
 
+-- Photo allowance (packs v2)
+reset role;
+update public.weddings set status = 'active', photo_cap = (select count(*)::int from public.media where wedding_id = tests.w('a') and status not in ('deleted', 'rejected')) + 1
+where id = tests.w('a');
+select tests.login('a_guest');
+select lives_ok(tests.upload_sql('a', 'sangeet', 'cap1'), 'the last photo within the allowance uploads');
+select throws_ok(tests.upload_sql('a', 'sangeet', 'cap2'), '53400', 'photo_limit_reached', 'one more is refused once the allowance is used');
+select tests.login('a_owner');
+select throws_ok(format('update public.weddings set photo_cap = null where id = %L', tests.w('a')), '42501', null,
+  'an owner cannot lift the photo allowance from the app');
+reset role;
+set local role service_role;
+update public.weddings set photo_cap = null where id = tests.w('a');
+reset role;
+select tests.login('a_guest');
+select lives_ok(tests.upload_sql('a', 'sangeet', 'cap3'), 'with unlimited photos (Shahi) uploads always go through');
+
 select * from finish();
 rollback;

@@ -66,7 +66,7 @@ check("create wedding", r.status === 200 && r.json.id, r.json);
 const W = r.json.id;
 
 r = await owner("GET", `/api/w/${W}`);
-check("bundle: draft, owner, every feature greyed", r.json.wedding?.status === "draft" && r.json.me?.role === "owner" && r.json.features?.length === 8 && r.json.features.every((f) => !f.included), r.json);
+check("bundle: draft, owner, every feature greyed", r.json.wedding?.status === "draft" && r.json.me?.role === "owner" && r.json.features?.length === 10 && r.json.features.every((f) => !f.included), r.json);
 
 r = await owner("GET", `/api/w/${W}/links`);
 const weddingLink = r.json.links?.find((l) => l.role === "guest" && !l.function_id);
@@ -94,14 +94,20 @@ check("edit wedding details", r.status === 200, r.json);
 
 // Pay (simulated in local mode)
 r = await owner("GET", `/api/w/${W}/checkout?pack=utsav&extra=1`);
-check("quote: Utsav + 100 guests", r.json.amountPaise === 1099900 + 149900 && r.json.kind === "purchase", r.json);
+check("quote: Utsav + 100 guests", r.json.amountPaise === 1499900 + 149900 && r.json.kind === "purchase", r.json);
 r = await owner("POST", `/api/w/${W}/checkout`, { packId: "utsav", extraGuestBlocks: 1 });
 check("create order", r.status === 200 && r.json.provider === "demo", r.json);
 r = await owner("POST", "/api/payments/demo", { orderId: r.json.orderId });
 check("demo payment", r.status === 200, r.json);
 r = await owner("GET", `/api/w/${W}`);
-check("wedding active on Utsav with 500 guests", r.json.wedding.status === "active" && r.json.wedding.pack_id === "utsav" && r.json.wedding.guest_cap === 500, r.json.wedding);
+check("wedding active on Utsav: 500 guests, 500 photos", r.json.wedding.status === "active" && r.json.wedding.pack_id === "utsav" && r.json.wedding.guest_cap === 500 && r.json.wedding.photo_cap === 500, r.json.wedding);
 check("Utsav unlocks shagun, photographer still greyed", r.json.features.find((f) => f.feature_id === "shagun")?.included && !r.json.features.find((f) => f.feature_id === "photographer")?.included);
+
+// Add-ons after going live: +500 photos only
+r = await owner("GET", `/api/w/${W}/checkout?pack=utsav&extra=0&photos=1`);
+check("quote: extra photo space only", r.json.kind === "addons" && r.json.amountPaise === 299900, r.json);
+r = await owner("GET", `/api/w/${W}/checkout?pack=shahi&extra=0&photos=2`);
+check("quote: upgrade to Shahi ignores photo blocks (unlimited)", r.json.kind === "upgrade" && r.json.amountPaise === 1899900 - 1499900, r.json);
 
 // Shagun setup
 r = await owner("PUT", `/api/w/${W}/shagun/settings`, { upiId: "asha.vikram@okaxis", payeeName: "Asha Sharma" });

@@ -208,6 +208,9 @@ async function run() {
         if (!cur) continue;
         if (code === "pick_function") {
           await put({ ...cur, state: "needs_function", error: code });
+        } else if (code === "photo_limit_reached" || code === "not_member" || code === "removed") {
+          // Not temporary: keep the photo on the phone and tell the guest why.
+          await put({ ...cur, state: "failed", attempts: cur.attempts + 1, error: code });
         } else if (code === "offline" || (e instanceof ApiError && (e.status === 0 || e.status >= 500 || e.status === 409 || e.status === 429))) {
           // Temporary: back off and retry (honest count stays visible).
           const attempts = cur.attempts + 1;

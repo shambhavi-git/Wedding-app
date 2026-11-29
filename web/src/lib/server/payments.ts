@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { env, razorpayEnabled } from "./env";
 import { asService, asUser, type Tx } from "./db";
 import type { Session } from "./auth";
-import { EXTRA_GUESTS_BLOCK, EXTRA_GUESTS_PRICE_PAISE, packById, packRank, type PackId } from "@/lib/packs";
+import { EXTRA_GUESTS_BLOCK, EXTRA_GUESTS_PRICE_PAISE, EXTRA_PHOTOS_PRICE_PAISE, packById, packRank, photoCap, type PackId } from "@/lib/packs";
 import { HttpError } from "./http";
 
 /**
@@ -13,38 +13,36 @@ import { HttpError } from "./http";
  *
  *  - purchase: first payment for a draft wedding
  *  - upgrade : move to a bigger pack; pays the difference
- *  - guests  : extra blocks of 100 guests
+ *  - addons  : extra guests (blocks of 100) and/or photo space (blocks of 500)
  */
-export type Quote = { kind: "purchase" | "upgrade" | "guests"; packId: PackId; extraGuestBlocks: number; amountPaise: number };
+export type Quote = {
+  kind: "purchase" | "upgrade" | "addons";
+  packId: PackId;
+  extraGuestBlocks: number;
+  extraPhotoBlocks: number;
+  amountPaise: number;
+};
 
-export async function quote(tx: Tx, weddingId: string, packId: PackId, extraGuestBlocks: number): Promise<Quote> {
+export async function quote(tx: Tx, weddingId: string, packId: PackId, extraGuestBlocks: number, extraPhotoBlocks: number): Promise<Quote> {
   const pack = packById(packId);
   if (!pack) throw new HttpError(400, "invalid_pack");
-  const [w] = await tx.query<{ status: string; pack_id: string | null; extra: number }>(
-    `select status, pack_id,
-            coalesce((select sum(extra_guest_blocks)::int from public.orders o
-                      where o.wedding_id = w.id and o.status = 'paid'), 0) as extra
-     from public.weddings w where id = $1`,
-    [weddingId],
-  );
+  const [w] = await tx.query<{ status: string; pack_id: string | null }>("select status, pack_id from public.weddings where id = $1", [weddingId]);
   if (!w) throw new HttpError(404, "not_found");
   const current = packById(w.pack_id);
-  if (!current || w.status === "draft") {
-    return { kind: "purchase", packId, extraGuestBlocks, amountPaise: pack.pricePaise + extraGuestBlocks * EXTRA_GUESTS_PRICE_PAISE };
+  const live = Boolean(current) && w.status !== "draft";
+  const target = live && packRank(packId) <= packRank(current!.id) ? current! : pack;
+  // Unlimited photos (Shahi) needs no extra photo space.
+  const photos = target.photos === null ? 0 : extraPhotoBlocks;
+  const extras = extraGuestBlocks * EXTRA_GUESTS_PRICE_PAISE + photos * EXTRA_PHOTOS_PRICE_PAISE;
+  if (!live) return { kind: "purchase", packId, extraGuestBlocks, extraPhotoBlocks: photos, amountPaise: pack.pricePaise + extras };
+  if (packRank(packId) > packRank(current!.id)) {
+    return { kind: "upgrade", packId, extraGuestBlocks, extraPhotoBlocks: photos, amountPaise: pack.pricePaise - current!.pricePaise + extras };
   }
-  if (packRank(packId) > packRank(current.id)) {
-    return {
-      kind: "upgrade",
-      packId,
-      extraGuestBlocks,
-      amountPaise: pack.pricePaise - current.pricePaise + extraGuestBlocks * EXTRA_GUESTS_PRICE_PAISE,
-    };
-  }
-  if (extraGuestBlocks < 1) throw new HttpError(400, "nothing_to_buy");
-  return { kind: "guests", packId: current.id, extraGuestBlocks, amountPaise: extraGuestBlocks * EXTRA_GUESTS_PRICE_PAISE };
+  if (extras <= 0) throw new HttpError(400, "nothing_to_buy");
+  return { kind: "addons", packId: current!.id, extraGuestBlocks, extraPhotoBlocks: photos, amountPaise: extras };
 }
 
-export async function createOrder(session: Session, weddingId: string, packId: PackId, extraGuestBlocks: number) {
+export async function createOrder(session: Session, weddingId: string, packId: PackId, extraGuestBlocks: number, extraPhotoBlocks = 0) {
   // The buyer must hold the billing permission (owner always does).
   const allowed = await asUser(session, async (tx) => {
     const [r] = await tx.query<{ ok: boolean }>("select private.can($1, 'billing') as ok", [weddingId]);
@@ -53,11 +51,11 @@ export async function createOrder(session: Session, weddingId: string, packId: P
   if (!allowed) throw new HttpError(403, "not_allowed");
 
   return asService(async (tx) => {
-    const q = await quote(tx, weddingId, packId, extraGuestBlocks);
+    const q = await quote(tx, weddingId, packId, extraGuestBlocks, extraPhotoBlocks);
     const [order] = await tx.query<{ id: string }>(
-      `insert into public.orders (wedding_id, pack_id, amount_paise, status, created_by, kind, extra_guest_blocks)
-       values ($1, $2, $3, 'created', $4, $5, $6) returning id`,
-      [weddingId, q.packId, q.amountPaise, session.sub, q.kind, q.extraGuestBlocks],
+      `insert into public.orders (wedding_id, pack_id, amount_paise, status, created_by, kind, extra_guest_blocks, extra_photo_blocks)
+       values ($1, $2, $3, 'created', $4, $5, $6, $7) returning id`,
+      [weddingId, q.packId, q.amountPaise, session.sub, q.kind, q.extraGuestBlocks, q.extraPhotoBlocks],
     );
     if (razorpayEnabled()) {
       const res = await fetch("https://api.razorpay.com/v1/orders", {
@@ -101,17 +99,18 @@ export async function markPaid(tx: Tx, where: { orderId?: string; razorpayOrderI
   const [w] = await tx.query<{ pack_id: string | null }>("select pack_id from public.weddings where id = $1", [o.wedding_id]);
   const best = packRank(o.pack_id) > packRank(w.pack_id) ? o.pack_id : (w.pack_id as PackId);
   const pack = packById(best)!;
-  const [{ blocks }] = await tx.query<{ blocks: number }>(
-    "select coalesce(sum(extra_guest_blocks), 0)::int as blocks from public.orders where wedding_id = $1 and status = 'paid'",
+  const [{ blocks, photo_blocks }] = await tx.query<{ blocks: number; photo_blocks: number }>(
+    `select coalesce(sum(extra_guest_blocks), 0)::int as blocks, coalesce(sum(extra_photo_blocks), 0)::int as photo_blocks
+     from public.orders where wedding_id = $1 and status = 'paid'`,
     [o.wedding_id],
   );
   await tx.query(
     `update public.weddings
      set status = case when status = 'archived' then status else 'active' end,
-         pack_id = $2, guest_cap = $3,
+         pack_id = $2, guest_cap = $3, photo_cap = $4,
          purge_after = coalesce(purge_after, coalesce(ends_on, current_date) + 365)
      where id = $1`,
-    [o.wedding_id, best, pack.guests + blocks * EXTRA_GUESTS_BLOCK],
+    [o.wedding_id, best, pack.guests + blocks * EXTRA_GUESTS_BLOCK, photoCap(pack, photo_blocks)],
   );
   await tx.query(
     "insert into public.audit_log (wedding_id, actor_id, action, target) values ($1, null, 'order.paid', $2)",
