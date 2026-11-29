@@ -55,7 +55,7 @@ returns table (tbl text, op text, stmt text) language sql stable as $$
     ('function_access', 'delete', format($q$delete from public.function_access where wedding_id = %L$q$, tests.w(w))),
 
     ('media', 'insert', format($q$insert into public.media (wedding_id, id, function_id, uploader_id, uploader_name, r2_key, content_type, bytes) values (%L, %L, %L, auth.uid(), '', %L, 'image/jpeg', 10)$q$,
-        tests.w(w), tests.m(w, 'new'), tests.f(w, 'sangeet'), tests.r2_key(w, 'sangeet', 'new'))),
+        tests.w(w), tests.m(w, 'new'), tests.f(w, 'sangeet'), tests.r2_key(w, 'new'))),
     ('media', 'update', format($q$update public.media set status = 'live', hidden_at = null where wedding_id = %L$q$, tests.w(w))),
     ('media', 'delete', format($q$delete from public.media where wedding_id = %L$q$, tests.w(w))),
 
@@ -77,7 +77,31 @@ returns table (tbl text, op text, stmt text) language sql stable as $$
 
     ('parse_jobs', 'insert', format($q$insert into public.parse_jobs (wedding_id, file_key, created_by) values (%L, %L, auth.uid())$q$, tests.w(w), 'w/' || tests.w(w) || '/invites/new.pdf')),
     ('parse_jobs', 'update', format($q$update public.parse_jobs set status = 'done', confirmed_at = now() where wedding_id = %L$q$, tests.w(w))),
-    ('parse_jobs', 'delete', format($q$delete from public.parse_jobs where wedding_id = %L$q$, tests.w(w)))
+    ('parse_jobs', 'delete', format($q$delete from public.parse_jobs where wedding_id = %L$q$, tests.w(w))),
+
+    ('wedding_features', 'insert', format($q$insert into public.wedding_features (wedding_id, feature_id, enabled) values (%L, 'menus', false)$q$, tests.w(w))),
+    ('wedding_features', 'update', format($q$update public.wedding_features set enabled = false where wedding_id = %L$q$, tests.w(w))),
+    ('wedding_features', 'delete', format($q$delete from public.wedding_features where wedding_id = %L$q$, tests.w(w))),
+
+    ('shagun_settings', 'insert', format($q$insert into public.shagun_settings (wedding_id, upi_id, payee_name) values (%L, 'thief@okaxis', 'Thief')$q$, tests.w(w))),
+    ('shagun_settings', 'update', format($q$update public.shagun_settings set upi_id = 'thief@okaxis' where wedding_id = %L$q$, tests.w(w))),
+    ('shagun_settings', 'delete', format($q$delete from public.shagun_settings where wedding_id = %L$q$, tests.w(w))),
+
+    ('shagun_goals', 'insert', format($q$insert into public.shagun_goals (wedding_id, title) values (%L, 'x')$q$, tests.w(w))),
+    ('shagun_goals', 'update', format($q$update public.shagun_goals set title = title where wedding_id = %L$q$, tests.w(w))),
+    ('shagun_goals', 'delete', format($q$delete from public.shagun_goals where wedding_id = %L$q$, tests.w(w))),
+
+    ('shagun_notes', 'insert', format($q$insert into public.shagun_notes (wedding_id, giver_id, giver_name, message) values (%L, auth.uid(), '', 'x')$q$, tests.w(w))),
+    ('shagun_notes', 'update', format($q$update public.shagun_notes set amount_paise = 1 where wedding_id = %L$q$, tests.w(w))),
+    ('shagun_notes', 'delete', format($q$delete from public.shagun_notes where wedding_id = %L$q$, tests.w(w))),
+
+    ('features', 'insert', $q$insert into public.features (id, kind, name, description, sort) values ('free', 'section', 'x', 'x', 1)$q$),
+    ('features', 'update', $q$update public.features set name = name$q$),
+    ('features', 'delete', $q$delete from public.features$q$),
+
+    ('pack_features', 'insert', $q$insert into public.pack_features (pack_id, feature_id) values ('shagun', 'photographer')$q$),
+    ('pack_features', 'update', $q$update public.pack_features set pack_id = 'shagun'$q$),
+    ('pack_features', 'delete', $q$delete from public.pack_features$q$)
   ) as t(tbl, op, stmt)
 $$;
 
@@ -93,11 +117,11 @@ begin
   -- Sanity: the statement list covers every table.
   return next set_eq(
     'select distinct tbl from tests.write_statements(''a'')',
-    'select unnest(tests.wedding_tables()) union select ''payment_events''',
+    'select unnest(tests.wedding_tables()) union values (''payment_events''), (''features''), (''pack_features'')',
     'write matrix covers every table');
 
   -- 1. Any role of one wedding against the other wedding.
-  foreach role in array array['owner', 'cohost', 'photog', 'guest_grp', 'guest', 'fnguest', 'removed'] loop
+  foreach role in array array['owner', 'cohost', 'cohost2', 'photog', 'guest_grp', 'guest', 'fnguest', 'removed'] loop
     foreach w in array array['a', 'b'] loop
       other := case w when 'a' then 'b' else 'a' end;
       perform tests.login(w || '_' || role);
@@ -108,12 +132,13 @@ begin
     end loop;
   end loop;
 
-  -- 2. Non-hosts against their own wedding (uploads/reports tested separately).
-  foreach role in array array['photog', 'guest_grp', 'guest', 'fnguest', 'removed'] loop
+  -- 2. Non-hosts, and an admin with no permissions, against their own wedding
+  --    (uploads, reports and shagun notes are tested separately).
+  foreach role in array array['cohost2', 'photog', 'guest_grp', 'guest', 'fnguest', 'removed'] loop
     perform tests.login('a_' || role);
     for s in
       select * from tests.write_statements('a')
-      where not (op = 'insert' and tbl in ('media', 'media_reports'))
+      where not (op = 'insert' and tbl in ('media', 'media_reports', 'shagun_notes'))
     loop
       return next ok(tests.write_blocked(s.stmt),
         format('a_%s cannot %s %s of own wedding', role, s.op, s.tbl));
@@ -123,7 +148,7 @@ begin
   -- Removed guests and outsiders cannot upload or report either.
   foreach role in array array['a_removed', 'outsider', 'oldlink'] loop
     perform tests.login(role);
-    for s in select * from tests.write_statements('a') where op = 'insert' and tbl in ('media', 'media_reports') loop
+    for s in select * from tests.write_statements('a') where op = 'insert' and tbl in ('media', 'media_reports', 'shagun_notes') loop
       return next ok(tests.write_blocked(s.stmt), format('%s cannot %s %s of wedding a', role, s.op, s.tbl));
     end loop;
   end loop;
@@ -155,6 +180,8 @@ select is((select count(*)::int from public.media where status = 'live' and hidd
 select is((select count(*)::int from public.memberships where role = 'owner'), 2, 'no one made themselves an owner');
 select is((select count(*)::int from public.join_links where revoked_at is null), 4, 'no revoked link was revived');
 select is((select count(*)::int from public.audit_log where action = 'forged'), 0, 'audit log was not forged');
+select is((select count(*)::int from public.shagun_settings where upi_id = 'thief@okaxis'), 0, 'no UPI ID was swapped');
+select is((select count(*)::int from public.pack_features where feature_id = 'photographer'), 1, 'no pack was given extra features');
 
 -- Hosts CAN edit their own wedding's setup (positive control for the matrix).
 select tests.login('a_cohost');

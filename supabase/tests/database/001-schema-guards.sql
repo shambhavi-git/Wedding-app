@@ -28,7 +28,7 @@ select is(
   (select array_agg(c.relname::text order by c.relname)
    from pg_class c join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and c.relkind in ('r', 'p')
-     and c.relname not in ('weddings', 'payment_events')
+     and c.relname not in ('weddings', 'payment_events', 'features', 'pack_features')
      and not exists (
        select 1 from pg_attribute a
        where a.attrelid = c.oid and a.attname = 'wedding_id' and a.attnotnull and not a.attisdropped)),
@@ -127,22 +127,20 @@ select throws_ok(
 select throws_ok(
   format($$insert into public.media (wedding_id, id, function_id, uploader_id, uploader_name, r2_key, content_type, bytes)
            values (%L, %L, %L, %L, '', %L, 'image/jpeg', 10)$$,
-         tests.w('a'), tests.m('a', 'x'), tests.f('b', 'sangeet'), tests.u('a_guest'),
-         'w/' || tests.w('a') || '/f/' || tests.f('b', 'sangeet') || '/' || tests.m('a', 'x') || '/orig.jpg'),
+         tests.w('a'), tests.m('a', 'x'), tests.f('b', 'sangeet'), tests.u('a_guest'), tests.r2_key('a', 'x')),
   '23503', null, 'photo of wedding A cannot be filed under a function of wedding B');
 
 select throws_ok(
   format($$insert into public.media (wedding_id, id, function_id, uploader_id, uploader_name, r2_key, content_type, bytes)
            values (%L, %L, %L, %L, '', %L, 'image/jpeg', 10)$$,
-         tests.w('a'), tests.m('a', 'x'), tests.f('a', 'sangeet'), tests.u('b_guest'),
-         'w/' || tests.w('a') || '/f/' || tests.f('a', 'sangeet') || '/' || tests.m('a', 'x') || '/orig.jpg'),
+         tests.w('a'), tests.m('a', 'x'), tests.f('a', 'sangeet'), tests.u('b_guest'), tests.r2_key('a', 'x')),
   '23503', null, 'a guest of wedding B cannot be the uploader of a photo in wedding A');
 
 select throws_ok(
   format($$insert into public.media (wedding_id, id, function_id, uploader_id, uploader_name, r2_key, content_type, bytes)
            values (%L, %L, %L, %L, '', %L, 'image/jpeg', 10)$$,
          tests.w('a'), tests.m('a', 'x'), tests.f('a', 'sangeet'), tests.u('a_guest'),
-         'w/' || tests.w('b') || '/f/' || tests.f('b', 'sangeet') || '/' || tests.m('a', 'x') || '/orig.jpg'),
+         'w/' || tests.w('b') || '/m/' || tests.m('a', 'x') || '/orig.jpg'),
   '23514', null, 'a photo row cannot point at another wedding''s storage path');
 
 select throws_ok(
@@ -154,6 +152,11 @@ select throws_ok(
   format($$insert into public.parse_jobs (wedding_id, file_key) values (%L, %L)$$,
          tests.w('a'), 'w/' || tests.w('b') || '/invites/x.pdf'),
   '23514', null, 'invite parse job cannot read another wedding''s file');
+
+select throws_ok(
+  format($$insert into public.shagun_notes (wedding_id, goal_id, giver_id, giver_name) values (%L, %L, %L, '')$$,
+         tests.w('a'), tests.id('goal', 'b_home'), tests.u('a_guest')),
+  '23503', null, 'shagun note in wedding A cannot point at a goal of wedding B');
 
 select * from finish();
 rollback;

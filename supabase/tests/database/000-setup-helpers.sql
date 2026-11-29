@@ -20,9 +20,9 @@ create or replace function tests.l(w text, n text) returns uuid language sql imm
 create or replace function tests.m(w text, n text) returns uuid language sql immutable as $$ select tests.id('media', w || '_' || n) $$;
 create or replace function tests.token(w text, n text) returns text language sql immutable as $$ select 'test-token-' || w || '-' || n || '-' || md5(w || n) $$;
 
-create or replace function tests.r2_key(w text, fn text, m text, kind text default 'orig')
+create or replace function tests.r2_key(w text, m text, kind text default 'orig')
 returns text language sql immutable as $$
-  select 'w/' || tests.w(w) || '/f/' || tests.f(w, fn) || '/' || tests.m(w, m) || '/' || kind || '.jpg'
+  select 'w/' || tests.w(w) || '/m/' || tests.m(w, m) || '/' || kind || '.jpg'
 $$;
 
 create or replace function tests.is_anonymous_user(uid uuid)
@@ -86,12 +86,14 @@ returns text[] language sql immutable as $$
   select array[
     'weddings', 'venues', 'functions', 'menus', 'guest_groups', 'function_groups',
     'join_links', 'memberships', 'membership_groups', 'function_access', 'media',
-    'media_reports', 'orders', 'audit_log', 'parse_jobs'
+    'media_reports', 'orders', 'audit_log', 'parse_jobs', 'wedding_features',
+    'shagun_settings', 'shagun_goals', 'shagun_notes'
   ]
 $$;
 
--- Two mirror-image weddings, "a" and "b". In each:
---   users     : owner, cohost (both fully signed in), photog, guest_grp (in group
+-- Two mirror-image weddings, "a" and "b" (pack utsav: menus, gallery, shagun live). In each:
+--   users     : owner, cohost (all admin permissions), cohost2 (admin with no
+--               permissions: reads everything, changes nothing), photog, guest_grp (in group
 --               "family"), guest (no group), fnguest (joined only via the haldi
 --               link), removed (guest removed by a host)
 --   functions : sangeet (visible to all), haldi (link_only, at the garden),
@@ -118,6 +120,7 @@ begin
     insert into auth.users (id, is_anonymous) values
       (tests.u(w || '_owner'), false),
       (tests.u(w || '_cohost'), false),
+      (tests.u(w || '_cohost2'), false),
       (tests.u(w || '_photog'), true),
       (tests.u(w || '_guest_grp'), true),
       (tests.u(w || '_guest'), true),
@@ -155,12 +158,16 @@ begin
 
     insert into public.memberships (wedding_id, user_id, role, display_name, scope, status, joined_via_link_id) values
       (wid, tests.u(w || '_owner'), 'owner', 'Owner ' || w, 'wedding', 'active', null),
-      (wid, tests.u(w || '_cohost'), 'co_host', 'Cohost ' || w, 'wedding', 'active', null),
+      (wid, tests.u(w || '_cohost2'), 'co_host', 'Cohost2 ' || w, 'wedding', 'active', null),
       (wid, tests.u(w || '_photog'), 'photographer', 'Photog ' || w, 'wedding', 'active', tests.l(w, 'wedding')),
       (wid, tests.u(w || '_guest_grp'), 'guest', 'Family guest ' || w, 'wedding', 'active', tests.l(w, 'wedding')),
       (wid, tests.u(w || '_guest'), 'guest', 'Guest ' || w, 'wedding', 'active', tests.l(w, 'wedding')),
       (wid, tests.u(w || '_fnguest'), 'guest', 'Haldi guest ' || w, 'functions', 'active', tests.l(w, 'haldi')),
       (wid, tests.u(w || '_removed'), 'guest', 'Removed ' || w, 'wedding', 'removed', tests.l(w, 'wedding'));
+
+    insert into public.memberships (wedding_id, user_id, role, display_name, admin_permissions)
+    values (wid, tests.u(w || '_cohost'), 'co_host', 'Cohost ' || w,
+            array['setup', 'guests', 'photos', 'sections', 'shagun', 'billing']);
 
     insert into public.membership_groups (wedding_id, user_id, group_id)
     values (wid, tests.u(w || '_guest_grp'), tests.g(w, 'family'));
@@ -169,12 +176,12 @@ begin
     values (wid, tests.f(w, 'haldi'), tests.u(w || '_fnguest'), tests.l(w, 'haldi'));
 
     insert into public.media (wedding_id, id, function_id, uploader_id, uploader_name, r2_key, content_type, bytes, status, hidden_at, hidden_by) values
-      (wid, tests.m(w, 'live'), tests.f(w, 'sangeet'), tests.u(w || '_guest'), '', tests.r2_key(w, 'sangeet', 'live'), 'image/jpeg', 1000, 'live', null, null),
-      (wid, tests.m(w, 'pending'), tests.f(w, 'sangeet'), tests.u(w || '_guest'), '', tests.r2_key(w, 'sangeet', 'pending'), 'image/jpeg', 1000, 'pending', null, null),
-      (wid, tests.m(w, 'hidden'), tests.f(w, 'sangeet'), tests.u(w || '_guest_grp'), '', tests.r2_key(w, 'sangeet', 'hidden'), 'image/jpeg', 1000, 'live', now(), tests.u(w || '_owner')),
-      (wid, tests.m(w, 'deleted'), tests.f(w, 'sangeet'), tests.u(w || '_guest'), '', tests.r2_key(w, 'sangeet', 'deleted'), 'image/jpeg', 1000, 'deleted', null, null),
-      (wid, tests.m(w, 'haldi_live'), tests.f(w, 'haldi'), tests.u(w || '_fnguest'), '', tests.r2_key(w, 'haldi', 'haldi_live'), 'image/jpeg', 1000, 'live', null, null),
-      (wid, tests.m(w, 'mehendi_live'), tests.f(w, 'mehendi'), tests.u(w || '_guest_grp'), '', tests.r2_key(w, 'mehendi', 'mehendi_live'), 'image/jpeg', 1000, 'live', null, null);
+      (wid, tests.m(w, 'live'), tests.f(w, 'sangeet'), tests.u(w || '_guest'), '', tests.r2_key(w, 'live'), 'image/jpeg', 1000, 'live', null, null),
+      (wid, tests.m(w, 'pending'), tests.f(w, 'sangeet'), tests.u(w || '_guest'), '', tests.r2_key(w, 'pending'), 'image/jpeg', 1000, 'pending', null, null),
+      (wid, tests.m(w, 'hidden'), tests.f(w, 'sangeet'), tests.u(w || '_guest_grp'), '', tests.r2_key(w, 'hidden'), 'image/jpeg', 1000, 'live', now(), tests.u(w || '_owner')),
+      (wid, tests.m(w, 'deleted'), tests.f(w, 'sangeet'), tests.u(w || '_guest'), '', tests.r2_key(w, 'deleted'), 'image/jpeg', 1000, 'deleted', null, null),
+      (wid, tests.m(w, 'haldi_live'), tests.f(w, 'haldi'), tests.u(w || '_fnguest'), '', tests.r2_key(w, 'haldi_live'), 'image/jpeg', 1000, 'live', null, null),
+      (wid, tests.m(w, 'mehendi_live'), tests.f(w, 'mehendi'), tests.u(w || '_guest_grp'), '', tests.r2_key(w, 'mehendi_live'), 'image/jpeg', 1000, 'live', null, null);
 
     insert into public.media_reports (wedding_id, media_id, reporter_id, reason)
     values (wid, tests.m(w, 'live'), tests.u(w || '_guest_grp'), 'test report');
@@ -187,6 +194,18 @@ begin
 
     insert into public.parse_jobs (wedding_id, file_key, status, created_by)
     values (wid, 'w/' || wid || '/invites/invite.pdf', 'done', tests.u(w || '_owner'));
+
+    insert into public.wedding_features (wedding_id, feature_id, enabled, updated_by)
+    values (wid, 'itinerary', true, tests.u(w || '_owner'));
+
+    insert into public.shagun_settings (wedding_id, upi_id, payee_name, updated_by)
+    values (wid, 'couple' || w || '@okaxis', 'Asha & Vikram', tests.u(w || '_owner'));
+    insert into public.shagun_goals (wedding_id, id, title, icon, target_paise, sort) values
+      (wid, tests.id('goal', w || '_honeymoon'), 'Honeymoon in Kyoto', 'travel', 30000000, 1),
+      (wid, tests.id('goal', w || '_home'), 'Our first home', 'home', null, 2);
+    insert into public.shagun_notes (wedding_id, goal_id, giver_id, giver_name, amount_paise, message) values
+      (wid, tests.id('goal', w || '_honeymoon'), tests.u(w || '_guest'), '', 510100, 'Have a lovely trip'),
+      (wid, null, tests.u(w || '_guest_grp'), '', null, 'Blessings');
   end loop;
 end;
 $$;

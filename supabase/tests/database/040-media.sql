@@ -12,7 +12,7 @@ returns text language sql stable as $$
        values (%L, %L, %L, %s, 'ignored', %L, 'image/jpeg', 250000, %L)$q$,
     tests.w(w), tests.m(w, m), tests.f(w, fn),
     coalesce(quote_literal(uploader), 'auth.uid()'),
-    coalesce(key_override, tests.r2_key(w, fn, m)), status)
+    coalesce(key_override, tests.r2_key(w, m)), status)
 $$;
 
 -- Uploading ----------------------------------------------------------------------
@@ -34,12 +34,12 @@ select throws_ok(tests.upload_sql('a', 'sangeet', 'up6', null, 'pending', 'w/els
 select throws_ok(
   format($q$insert into public.media (wedding_id, id, function_id, uploader_id, uploader_name, r2_key, content_type, bytes)
      values (%L, %L, %L, auth.uid(), '', %L, 'application/pdf', 100)$q$,
-     tests.w('a'), tests.m('a', 'up7'), tests.f('a', 'sangeet'), tests.r2_key('a', 'sangeet', 'up7')),
+     tests.w('a'), tests.m('a', 'up7'), tests.f('a', 'sangeet'), tests.r2_key('a', 'up7')),
   '23514', null, 'only image types are accepted');
 select throws_ok(
   format($q$insert into public.media (wedding_id, id, function_id, uploader_id, uploader_name, r2_key, content_type, bytes)
      values (%L, %L, %L, auth.uid(), '', %L, 'image/jpeg', 30000000)$q$,
-     tests.w('a'), tests.m('a', 'up8'), tests.f('a', 'sangeet'), tests.r2_key('a', 'sangeet', 'up8')),
+     tests.w('a'), tests.m('a', 'up8'), tests.f('a', 'sangeet'), tests.r2_key('a', 'up8')),
   '23514', null, 'files over 25 MB are refused');
 select throws_ok(format('update public.media set status = %L where id = %L', 'live', tests.m('a', 'up1')),
   '42501', null, 'a guest cannot change a photo''s status');
@@ -127,6 +127,77 @@ update public.weddings set status = 'archived' where id = tests.w('a');
 select tests.login('a_guest');
 select throws_ok(tests.upload_sql('a', 'sangeet', 'up12'), '42501', null, 'no uploads once the wedding is archived');
 select is(tests.count_visible('media', 'a'), 2::bigint, 'guests can still view the gallery of an archived wedding (live photo + own pending)');
+
+reset role;
+update public.weddings set status = 'active' where id = tests.w('a');
+
+-- Automatic sorting by itinerary time -------------------------------------------------
+-- Sangeet ran 10h..6h ago, the family-only mehendi 7h..3h ago (one hour overlap).
+update public.functions set starts_at = now() - interval '10 hours', ends_at = now() - interval '6 hours'
+where id = tests.f('a', 'sangeet');
+update public.functions set starts_at = now() - interval '7 hours', ends_at = now() - interval '3 hours'
+where id = tests.f('a', 'mehendi');
+
+create function tests.auto_upload(m text, taken interval, ctype text default 'image/jpeg')
+returns uuid language plpgsql as $$
+declare fid uuid;
+begin
+  insert into public.media (wedding_id, id, uploader_id, uploader_name, content_type, bytes, taken_at)
+  values (tests.w('a'), tests.m('a', m), auth.uid(), '', ctype, 1000,
+          case when taken is null then null else now() - taken end)
+  returning function_id into fid;
+  return fid;
+end;
+$$;
+
+select tests.login('a_guest');
+select is(tests.auto_upload('t1', interval '9 hours'), tests.f('a', 'sangeet'),
+  'a photo taken during the sangeet is filed under the sangeet automatically');
+select is((select r2_key from public.media where id = tests.m('a', 't1')),
+  'w/' || tests.w('a') || '/m/' || tests.m('a', 't1') || '/orig.jpg', 'its storage key is generated');
+select is(tests.auto_upload('t2', interval '6 hours 30 minutes'), tests.f('a', 'sangeet'),
+  'during the overlap, a guest who cannot see the mehendi gets the sangeet');
+select is(tests.auto_upload('t3', interval '1 hour'), tests.f('a', 'sangeet'),
+  'a late-night photo (5h after the sangeet ended) still goes to the nearest function the guest can see');
+select throws_ok($$select tests.auto_upload('t4', interval '20 days')$$, '22023', 'pick_function',
+  'when nothing was on, the app asks the guest to pick a function');
+select is(tests.auto_upload('t5', interval '-2 hours'), tests.f('a', 'sangeet'),
+  'a camera clock in the future is ignored and upload time is used instead');
+select is((select taken_at from public.media where id = tests.m('a', 't5')), null, 'and the impossible time is not stored');
+select is(tests.auto_upload('t6', interval '9 hours', 'image/heic'), tests.f('a', 'sangeet'), 'iPhone HEIC photos work too');
+select ok((select r2_key like '%/orig.heic' from public.media where id = tests.m('a', 't6')), 'with the right file extension');
+select is(public.suggest_function(tests.w('a'), now() - interval '8 hours'), tests.f('a', 'sangeet'),
+  'the camera screen can ask which function is on ("Saving to Sangeet")');
+
+select tests.login('a_guest_grp');
+select is(tests.auto_upload('t7', interval '6 hours 30 minutes'), tests.f('a', 'mehendi'),
+  'during the overlap, a family guest gets the function that started last (mehendi)');
+select is(tests.auto_upload('t8', interval '2 hours 30 minutes'), tests.f('a', 'mehendi'),
+  'a photo 30 minutes after the mehendi ended still belongs to the mehendi');
+select is(tests.auto_upload('t9', interval '1 hour'), tests.f('a', 'mehendi'),
+  'later that night, the nearest function they could see is chosen');
+select lives_ok(format($q$insert into public.media (wedding_id, id, function_id, uploader_id, uploader_name, content_type, bytes, taken_at)
+  values (%L, %L, %L, auth.uid(), '', 'image/jpeg', 1000, now() - interval '9 hours')$q$,
+  tests.w('a'), tests.m('a', 't10'), tests.f('a', 'mehendi')), 'a guest can still choose the function themselves');
+select is((select function_id from public.media where id = tests.m('a', 't10')), tests.f('a', 'mehendi'), 'and their choice is kept');
+
+select tests.login('outsider');
+select is(public.suggest_function(tests.w('a'), now() - interval '8 hours'), null, 'outsiders learn nothing about the schedule');
+
+-- Moving a misfiled photo
+select tests.login('a_guest');
+select throws_ok(format('select public.move_media(%L, %L, %L)', tests.w('a'), tests.m('a', 't1'), tests.f('a', 'haldi')),
+  '42501', 'not_host', 'a guest cannot move photos');
+select tests.login('a_cohost2');
+select throws_ok(format('select public.move_media(%L, %L, %L)', tests.w('a'), tests.m('a', 't1'), tests.f('a', 'haldi')),
+  '42501', 'not_host', 'an admin without the photos permission cannot move photos');
+select tests.login('a_cohost');
+select lives_ok(format('select public.move_media(%L, %L, %L)', tests.w('a'), tests.m('a', 't1'), tests.f('a', 'haldi')),
+  'an admin moves a misfiled photo to the haldi');
+select throws_ok(format('select public.move_media(%L, %L, %L)', tests.w('a'), tests.m('a', 't1'), tests.f('b', 'haldi')),
+  '23503', null, 'a photo cannot be moved into another wedding''s function');
+reset role;
+select is((select function_id from public.media where id = tests.m('a', 't1')), tests.f('a', 'haldi'), 'the photo is now in the haldi');
 
 select * from finish();
 rollback;

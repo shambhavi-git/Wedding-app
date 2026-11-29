@@ -21,7 +21,7 @@ select results_eq(
   $$values ('owner'::text, 'active'::text)$$, 'and becomes its owner');
 select results_eq(
   format('select status, guest_cap, pack_id from public.weddings where id = %L', (select id from new_wedding)),
-  $$values ('draft'::text, 25, null::text)$$, 'a new wedding is an unpaid draft with the trial guest cap');
+  $$values ('draft'::text, 0, null::text)$$, 'a new wedding is an unpaid draft (guests can join only after payment)');
 select throws_ok($$select public.create_wedding('Bad', 'neon', 'Me')$$, '23514', null, 'unknown themes are refused');
 select throws_ok($$select public.create_wedding('   ', 'rajputana', 'Me')$$, '23514', null, 'a blank title is refused');
 
@@ -91,8 +91,15 @@ select throws_ok(format('select public.set_member_role(%L, %L, %L)', tests.w('a'
   '22023', 'invalid_role', 'ownership cannot be handed out this way');
 select throws_ok(format('select public.set_member_role(%L, %L, %L)', tests.w('a'), tests.u('a_owner'), 'guest'),
   '22023', 'member_not_found', 'the owner cannot be demoted');
+select throws_ok(format('select public.set_member_role(%L, %L, %L)', tests.w('a'), tests.u('a_guest'), 'co_host'),
+  '42501', 'host_sign_in_required', 'a guest must verify their phone before becoming a co-owner');
+reset role;
+update auth.users set is_anonymous = false where id = tests.u('a_guest');   -- guest signed in with phone OTP
+select tests.login('a_owner');
 select lives_ok(format('select public.set_member_role(%L, %L, %L)', tests.w('a'), tests.u('a_guest'), 'co_host'),
-  'the owner makes a guest a co-host');
+  'the owner makes a (now phone-verified) guest a co-host');
+select is((select admin_permissions from public.memberships where wedding_id = tests.w('a') and user_id = tests.u('a_guest')),
+  array['setup', 'guests', 'photos', 'sections', 'shagun', 'billing'], 'a new co-owner starts with every admin control');
 select tests.login('a_guest');
 select is(tests.count_visible('join_links', 'a'), 3::bigint, 'the new co-host can now see the links to display the QR');
 select tests.login('a_cohost');
