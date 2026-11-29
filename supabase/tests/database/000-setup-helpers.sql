@@ -87,7 +87,8 @@ returns text[] language sql immutable as $$
     'weddings', 'venues', 'functions', 'menus', 'guest_groups', 'function_groups',
     'join_links', 'memberships', 'membership_groups', 'function_access', 'media',
     'media_reports', 'orders', 'audit_log', 'parse_jobs', 'wedding_features',
-    'shagun_settings', 'shagun_goals', 'shagun_notes', 'removal_requests'
+    'shagun_settings', 'shagun_goals', 'shagun_notes', 'removal_requests',
+    'chat_rooms', 'chat_members', 'chat_messages', 'blessings', 'couple_photos'
   ]
 $$;
 
@@ -208,6 +209,22 @@ begin
     insert into public.shagun_notes (wedding_id, goal_id, giver_id, giver_name, amount_paise, message) values
       (wid, tests.id('goal', w || '_honeymoon'), tests.u(w || '_guest'), '', 510100, 'Have a lovely trip'),
       (wid, null, tests.u(w || '_guest_grp'), '', null, 'Blessings');
+    -- Chat: one announcement, one group with the owner and the guest in it.
+    insert into public.chat_rooms (wedding_id, id, kind, name, created_by)
+    values (wid, tests.id('room', w || '_cousins'), 'group', 'Cousins', tests.u(w || '_owner'));
+    insert into public.chat_members (wedding_id, room_id, user_id) values
+      (wid, tests.id('room', w || '_cousins'), tests.u(w || '_owner')),
+      (wid, tests.id('room', w || '_cousins'), tests.u(w || '_guest'));
+    insert into public.chat_messages (wedding_id, room_id, sender_id, sender_name, body)
+    select wid, id, tests.u(w || '_owner'), '', 'Buses leave at 6' from public.chat_rooms
+    where wedding_id = wid and kind = 'announcements';
+    insert into public.chat_messages (wedding_id, room_id, sender_id, sender_name, body)
+    values (wid, tests.id('room', w || '_cousins'), tests.u(w || '_guest'), '', 'See you there');
+    insert into public.blessings (wedding_id, sender_id, sender_name, body)
+    values (wid, tests.u(w || '_guest'), '', 'Bless you both');
+    insert into public.couple_photos (wedding_id, id, storage_key, status) values
+      (wid, tests.id('cp', w || '_live'), 'w/' || wid || '/c/' || tests.id('cp', w || '_live') || '.jpg', 'live'),
+      (wid, tests.id('cp', w || '_pending'), 'w/' || wid || '/c/' || tests.id('cp', w || '_pending') || '.jpg', 'pending');
   end loop;
 end;
 $$;

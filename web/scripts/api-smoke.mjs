@@ -66,7 +66,7 @@ check("create wedding", r.status === 200 && r.json.id, r.json);
 const W = r.json.id;
 
 r = await owner("GET", `/api/w/${W}`);
-check("bundle: draft, owner, every feature greyed", r.json.wedding?.status === "draft" && r.json.me?.role === "owner" && r.json.features?.length === 10 && r.json.features.every((f) => !f.included), r.json);
+check("bundle: draft, owner, every feature greyed", r.json.wedding?.status === "draft" && r.json.me?.role === "owner" && r.json.features?.length === 12 && r.json.features.every((f) => !f.included), r.json);
 
 r = await owner("GET", `/api/w/${W}/links`);
 const weddingLink = r.json.links?.find((l) => l.role === "guest" && !l.function_id);
@@ -176,6 +176,118 @@ r = await owner("POST", `/api/w/${W}/co-host-invite`);
 check("co-owner invite", r.status === 200 && r.json.token, r.json);
 r = await owner("GET", `/api/w/${W}/audit`);
 check("activity log", r.json.activity?.length > 3, r.json);
+
+// ---- Utsav: our story, blessings, the couple's touch
+r = await owner("PATCH", `/api/w/${W}`, { hashtag: "Asha Ki Vikram", tagline: "Two hearts, one forever" });
+check("hashtag (spaces removed, # added) and tagline", r.status === 200, r.json);
+r = await owner("PATCH", `/api/w/${W}`, { hashtag: "#no-dashes!" });
+check("a bad hashtag is refused", r.status === 400, r.json);
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+r = await owner("POST", `/api/w/${W}/monogram`);
+check("start initials upload", r.status === 200 && r.json.upload?.url, r.json);
+put = await fetch(new URL(r.json.upload.url, base), { method: "PUT", headers: r.json.upload.headers, body: png });
+check("upload initials file", put.ok, put.status);
+r = await owner("PUT", `/api/w/${W}/monogram`, { action: "complete" });
+check("initials saved", r.status === 200, r.json);
+r = await guest("GET", `/api/w/${W}`);
+check("guests get hashtag, tagline and initials", r.json.wedding.hashtag === "#AshaKiVikram" && r.json.wedding.tagline === "Two hearts, one forever" && Boolean(r.json.wedding.monogram_url), r.json.wedding);
+r = await guest("POST", `/api/w/${W}/monogram`);
+check("guests cannot change the initials", r.status === 403, r.json);
+
+const cp = crypto.randomUUID();
+r = await owner("POST", `/api/w/${W}/story`, { id: cp, width: 1, height: 1 });
+check("start couple photo upload", r.status === 200 && r.json.upload?.url, r.json);
+put = await fetch(new URL(r.json.upload.url, base), { method: "PUT", headers: r.json.upload.headers, body: jpeg });
+check("upload couple photo", put.ok, put.status);
+r = await owner("POST", `/api/w/${W}/story/${cp}`, { action: "complete" });
+check("couple photo goes live", r.status === 200, r.json);
+r = await guest("GET", `/api/w/${W}`);
+check("guests get the couple photos", r.json.couplePhotos?.length === 1 && r.json.couplePhotos[0].url, r.json.couplePhotos);
+r = await guest("POST", `/api/w/${W}/story`, { id: crypto.randomUUID(), width: 1, height: 1 });
+check("guests cannot add couple photos", r.status === 403, r.json);
+
+r = await guest("POST", `/api/w/${W}/blessings`, { body: "Bless you both \u{1F64F}" });
+check("guest sends a blessing (emoji ok)", r.status === 200, r.json);
+r = await owner("GET", `/api/w/${W}`);
+check("owner sees 1 unread blessing", r.json.blessingsUnread === 1, r.json.blessingsUnread);
+r = await owner("GET", `/api/w/${W}/blessings`);
+check("owner reads it with the guest's name", r.json.blessings?.[0]?.sender_name === "Meera" && r.json.blessings[0].body === "Bless you both \u{1F64F}", r.json);
+r = await owner("PATCH", `/api/w/${W}/blessings`);
+check("owner marks blessings read", r.status === 200, r.json);
+
+// ---- Chat and rooms are Shahi
+r = await owner("GET", `/api/w/${W}/chat`);
+check("no chat on Utsav", r.json.rooms?.length === 0, r.json);
+r = await owner("POST", `/api/w/${W}/checkout`, { packId: "shahi", extraGuestBlocks: 0, extraPhotoBlocks: 0 });
+check("upgrade order to Shahi", r.status === 200, r.json);
+r = await owner("POST", "/api/payments/demo", { orderId: r.json.orderId });
+check("upgrade paid (test)", r.status === 200, r.json);
+
+const guest2 = jar();
+await guest2("POST", `/api/join/${weddingLink.token}`, { name: "Ravi" });
+const people = (await owner("GET", `/api/w/${W}/guests`)).json.members;
+const meeraId = people.find((m) => m.display_name === "Meera").user_id;
+const raviId = people.find((m) => m.display_name === "Ravi").user_id;
+
+r = await guest("GET", `/api/w/${W}/chat`);
+const ann = r.json.rooms?.find((x) => x.kind === "announcements");
+check("guest sees Announcements, not Admins", Boolean(ann) && !r.json.rooms.some((x) => x.kind === "admins"), r.json);
+r = await guest("POST", `/api/w/${W}/chat/${ann.id}`, { action: "send", body: "Hi all" });
+check("guest cannot post in admin-only Announcements", r.status === 403, r.json);
+r = await owner("POST", `/api/w/${W}/chat/${ann.id}`, { action: "send", body: "Buses leave at 6" });
+check("owner posts an announcement", r.status === 200 && r.json.message?.sender_name, r.json);
+r = await owner("POST", `/api/w/${W}/chat`, { action: "create_group", name: "Cousins", userIds: [meeraId] });
+check("owner makes a group with Meera", r.status === 200 && r.json.roomId, r.json);
+const G = r.json.roomId;
+r = await guest("POST", `/api/w/${W}/chat/${G}`, { action: "send", body: "See you there \u{1F483}" });
+check("Meera chats in the group", r.status === 200, r.json);
+const since = r.json.message.created_at;
+r = await guest2("GET", `/api/w/${W}/chat/${G}`);
+check("Ravi (not in the group) cannot open it", r.status === 404, r.json);
+r = await owner("POST", `/api/w/${W}/chat/${G}`, { action: "members", add: [raviId], remove: [] });
+check("owner adds Ravi", r.status === 200, r.json);
+r = await guest2("POST", `/api/w/${W}/chat/${G}`, { action: "send", body: "Count me in" });
+check("Ravi replies", r.status === 200, r.json);
+r = await guest("GET", `/api/w/${W}/chat/${G}?since=${encodeURIComponent(since)}`);
+check("Meera's poll gets only the new message", r.json.messages?.length === 1 && r.json.messages[0].sender_name === "Ravi", r.json);
+const msgId = r.json.messages?.[0]?.id;
+r = await guest("POST", `/api/w/${W}/chat/${G}`, { action: "remove_message", messageId: msgId });
+check("guests cannot remove messages", r.status === 403, r.json);
+r = await owner("POST", `/api/w/${W}/chat/${G}`, { action: "remove_message", messageId: msgId });
+check("admin removes a message", r.status === 200, r.json);
+r = await guest("GET", `/api/w/${W}/chat/${G}?since=${encodeURIComponent(since)}`);
+check("removed message is gone for everyone", r.json.messages?.length === 0 && !r.json.visible?.includes(msgId), r.json);
+
+r = await owner("POST", `/api/w/${W}/members/${meeraId}`, { action: "stay", room: "214", note: "Check-in from 2 pm" });
+check("owner gives Meera room 214", r.status === 200, r.json);
+r = await guest("GET", `/api/w/${W}`);
+check("Meera sees her room", r.json.me.stay_room === "214" && r.json.me.stay_note === "Check-in from 2 pm", r.json.me);
+r = await guest2("GET", `/api/w/${W}/guests`);
+check("Ravi cannot see anyone's room", r.json.members?.every((m) => m.display_name === "Ravi"), r.json);
+
+// ---- Making an admin from the guest list
+r = await owner("POST", `/api/w/${W}/members/${raviId}`, { action: "make_admin" });
+check("owner invites Ravi to be an admin", r.status === 200 && r.json.result === "invited", r.json);
+r = await guest2("GET", `/api/w/${W}`);
+check("Ravi sees the invite", r.json.me.admin_invited === true, r.json.me);
+r = await guest2("POST", `/api/w/${W}/admin-invite`, { step: "accept" });
+check("cannot accept without confirming an email", r.status === 401, r.json);
+r = await guest2("POST", `/api/w/${W}/admin-invite`, { step: "email", email: "ravi@example.com" });
+check("Ravi asks for a code", r.status === 200 && r.json.localCode === "123456", r.json);
+r = await guest2("POST", `/api/w/${W}/admin-invite`, { step: "code", email: "ravi@example.com", code: "123456" });
+check("Ravi confirms and becomes admin", r.status === 200, r.json);
+r = await guest2("GET", `/api/w/${W}`);
+check("Ravi is a co-owner now", r.json.me?.role === "co_host" && r.json.me.admin_permissions.length === 6, r.json.me);
+r = await guest2("GET", `/api/w/${W}/chat`);
+check("and sees the Admins room", r.json.rooms?.some((x) => x.kind === "admins"), r.json);
+r = await guest("POST", `/api/w/${W}/admin-invite`, { step: "email", email: "meera@example.com" });
+check("someone not invited cannot use the admin flow", r.status === 400, r.json);
+
+// ---- Founder console (local mode: any signed-in host)
+r = await owner("GET", "/api/founder");
+check("founder console loads", r.status === 200 && r.json.totals?.weddings >= 1 && r.json.weddings.length >= 1, r.json);
+r = await guest("GET", "/api/founder");
+check("guests cannot open the founder console", r.status === 401, r.json);
 
 // Strangers
 r = await stranger("GET", `/api/w/${W}`);

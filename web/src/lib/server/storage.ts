@@ -6,7 +6,8 @@ import { backend, env } from "./env";
  * Photo storage. Phones upload straight to storage with a short-lived signed
  * URL; the app server only hands out permissions after a database check (RLS).
  * Production: Supabase Storage, private bucket "media". Local: files on disk
- * behind HMAC-signed URLs. Keys look like w/<wedding>/m/<media>/orig.jpg.
+ * behind HMAC-signed URLs. Keys look like w/<wedding>/m/<media>/orig.jpg
+ * (gallery) and w/<wedding>/c/<photo>.jpg (couple story).
  */
 const BUCKET = "media";
 
@@ -40,7 +41,7 @@ function localUrl(op: "put" | "get", key: string, seconds: number, download?: st
 
 export async function localPath(key: string) {
   const path = await import("node:path");
-  if (!/^w\/[0-9a-f-]{36}\/(m\/[0-9a-f-]{36}\/(orig|thumb|web)|invites\/[0-9a-f-]{36})\.[a-z]{2,5}$/.test(key)) {
+  if (!/^w\/[0-9a-f-]{36}\/(m\/[0-9a-f-]{36}\/(orig|thumb|web)|invites\/[0-9a-f-]{36}|c\/[0-9a-f-]{36}|brand\/monogram)\.[a-z]{2,5}$/.test(key)) {
     throw new Error("bad_key");
   }
   return path.join(process.cwd(), ".data", "media", ...key.split("/"));

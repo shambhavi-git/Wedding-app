@@ -156,9 +156,14 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
       <div className="safe-top absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2 bg-gradient-to-b from-black/70 via-black/30 to-transparent px-3 pb-8">
         <button onClick={onClose} aria-label="Close camera" className="grid h-11 w-11 place-items-center rounded-full bg-white/15 backdrop-blur"><IconX className="h-5 w-5" /></button>
         <div className="flex min-w-0 flex-col items-center">
-          <p className="script foil text-[30px] leading-none drop-shadow" aria-label={`${b.wedding.couple_one} and ${b.wedding.couple_two}`}>
-            {(b.wedding.couple_one ?? "").charAt(0)}<span className="mx-0.5 text-[0.7em]">&amp;</span>{(b.wedding.couple_two ?? "").charAt(0)}
-          </p>
+          {b.wedding.monogram_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={b.wedding.monogram_url} alt={`${b.wedding.couple_one} and ${b.wedding.couple_two}`} className="h-11 w-auto max-w-[140px] object-contain drop-shadow-[0_1px_6px_rgba(0,0,0,0.6)]" />
+          ) : (
+            <p className="script foil text-[30px] leading-none drop-shadow" aria-label={`${b.wedding.couple_one} and ${b.wedding.couple_two}`}>
+              {(b.wedding.couple_one ?? "").charAt(0)}<span className="mx-0.5 text-[0.7em]">&amp;</span>{(b.wedding.couple_two ?? "").charAt(0)}
+            </p>
+          )}
           <button onClick={() => setPicker(true)} className="mt-2 flex max-w-[220px] items-center gap-1.5 rounded-full bg-black/35 px-3.5 py-1.5 text-[13px] ring-1 ring-gold-light/40 backdrop-blur" aria-label="Change function">
             {auto?.id === fnId && <IconSparkle className="h-3.5 w-3.5 flex-none text-gold-light" />}
             <span className="truncate">{chosen ? `Saving to ${chosen.name}` : "Pick a function"}</span>

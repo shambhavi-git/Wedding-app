@@ -8,11 +8,14 @@ import { nowOrNext } from "@/lib/client/timing";
 import { dayLabel, timeLabel, weddingDates } from "@/lib/client/format";
 import { useInstall } from "@/lib/client/install";
 import { InstallGuide } from "@/components/app/InstallGuide";
+import { StoryHero } from "@/components/app/StoryHero";
+import { BlessingCard } from "@/components/app/Blessings";
+import { AdminInviteBanner } from "@/components/app/AdminInviteBanner";
 import { Countdown } from "@/components/ui/kit";
 import { ArchFrame, CornerFlourish, LotusDivider, MarigoldToran } from "@/components/motifs/Ornaments";
 import { Mandala } from "@/components/motifs/Mandala";
 import { Namaste } from "@/components/motifs/Namaste";
-import { IconCalendar, IconChevronRight, IconClock, IconGallery, IconGift, IconMenu, IconPin, IconPlus, IconShirt } from "@/components/motifs/Icons";
+import { IconCalendar, IconChat, IconChevronRight, IconClock, IconGallery, IconGift, IconMenu, IconPin, IconPlus, IconShirt } from "@/components/motifs/Icons";
 
 export default function GuestHome() {
   const b = useBundle();
@@ -38,7 +41,9 @@ export default function GuestHome() {
     { href: `${base}/itinerary#menus`, label: "Menus", sub: "Every meal", icon: IconMenu, show: sectionLive(b, "menus") && b.menus.length > 0 },
     { href: `${base}/gallery`, label: "Gallery", sub: "Live photos", icon: IconGallery, show: sectionLive(b, "gallery") },
     { href: `${base}/shagun`, label: "Shagun", sub: "Bless the couple", icon: IconGift, show: sectionLive(b, "shagun") && Boolean(b.shagun) },
+    { href: `${base}/chat`, label: "Chat", sub: "Announcements & groups", icon: IconChat, show: sectionLive(b, "chat") },
   ].filter((t) => t.show);
+  const story = sectionLive(b, "couple_story") && b.couplePhotos.length > 0;
 
   return (
     <main className="page">
@@ -51,6 +56,9 @@ export default function GuestHome() {
         </div>
       </header>
 
+      {story ? (
+        <StoryHero photos={b.couplePhotos} one={w.couple_one ?? ""} two={w.couple_two ?? ""} dates={weddingDates(w.starts_on, w.ends_on)} city={w.city} />
+      ) : (
       <section className="relative mx-auto mt-3 flex h-[400px] max-w-[330px] flex-col items-center justify-center px-8 text-center">
         <ArchFrame animate className="absolute inset-0 h-full w-full text-gold" />
         <Mandala className="absolute top-9 h-14 w-14 text-gold/60" />
@@ -64,10 +72,31 @@ export default function GuestHome() {
         <p className="rise mt-2 font-display text-lg text-ink" style={{ "--i": 5 } as React.CSSProperties}>{weddingDates(w.starts_on, w.ends_on)}</p>
         {w.city && <p className="rise text-sm text-ink-soft" style={{ "--i": 6 } as React.CSSProperties}>{w.city}</p>}
       </section>
+      )}
+
+      {(w.tagline || w.hashtag) && (
+        <div className="rise mx-6 mt-4 text-center" style={{ "--i": 6 } as React.CSSProperties}>
+          {w.tagline && <p className="font-display text-[21px] italic leading-snug text-primary">&ldquo;{w.tagline}&rdquo;</p>}
+          {w.hashtag && <p className="mt-1 font-royal text-sm tracking-[0.12em] text-gold-deep">{w.hashtag}</p>}
+        </div>
+      )}
 
       {w.family_line && <p className="rise mx-6 -mt-1 text-center font-display text-lg italic text-ink-soft" style={{ "--i": 6 } as React.CSSProperties}>with love from the {w.family_line}</p>}
 
       <div className="mt-6 space-y-4 px-4">
+        <AdminInviteBanner />
+        {sectionLive(b, "stays") && b.me.stay_room && (
+          <div className="rise card-royal flex items-center gap-4 p-4" style={{ "--i": 7 } as React.CSSProperties}>
+            <span className="grid h-14 w-14 flex-none place-items-center rounded-2xl bg-primary text-center text-gold-light">
+              <span><span className="block font-royal text-[8px] tracking-[0.2em]">ROOM</span><span className="block font-display text-lg font-semibold leading-none">{b.me.stay_room}</span></span>
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="kicker block">Your stay, {b.me.display_name.split(" ")[0]}</span>
+              <span className="block truncate font-display text-xl font-semibold text-primary">Room {b.me.stay_room}</span>
+              {b.me.stay_note && <span className="block text-sm text-ink-soft">{b.me.stay_note}</span>}
+            </span>
+          </div>
+        )}
         {before && firstDay && (
           <div className="rise card-royal px-4 py-5 text-center" style={{ "--i": 7 } as React.CSSProperties}>
             <p className="kicker mb-3">Counting down</p>
@@ -106,6 +135,8 @@ export default function GuestHome() {
             <p className="mt-3 whitespace-pre-line font-display text-[20px] italic leading-relaxed text-ink">{w.welcome_note}</p>
           </div>
         )}
+
+        {sectionLive(b, "blessings") && <BlessingCard />}
 
         {tiles.length > 0 && (
           <div className="grid grid-cols-2 gap-3">

@@ -20,6 +20,12 @@ export type Wedding = {
   function_cap: number | null;
   welcome_note: string | null;
   family_line: string | null;
+  /** The couple's hashtag, e.g. "#AshaKiVikram". */
+  hashtag: string | null;
+  /** A line of their own, e.g. "Two hearts, one forever". */
+  tagline: string | null;
+  /** Their designed initials (signed link), or null for the drawn monogram. */
+  monogram_url: string | null;
 };
 
 export type Me = {
@@ -28,6 +34,12 @@ export type Me = {
   scope: "wedding" | "functions";
   admin_permissions: Permission[];
   status: string;
+  /** The owner chose this guest as an admin; they confirm an email to accept. */
+  admin_invited: boolean;
+  /** Where this guest stays (Shahi rooms), set by admins. */
+  stay_place: string | null;
+  stay_room: string | null;
+  stay_note: string | null;
 };
 
 export type Feature = {
@@ -80,6 +92,10 @@ export type Bundle = {
   shagun: { upi_id: string; payee_name: string; note: string | null; show_progress: boolean } | null;
   goals: Goal[];
   shagunTotals: { goal_id: string | null; total_paise: number; givers: number }[];
+  /** Our story: the couple's photos, in order (Utsav and Shahi). */
+  couplePhotos: { id: string; url: string; width: number | null; height: number | null; sort: number }[];
+  /** Unread blessings (main owner only). */
+  blessingsUnread: number;
   fetchedAt: string;
 };
 
@@ -115,4 +131,8 @@ export type Member = {
   removed_at: string | null;
   photos: number;
   via_function: string | null;
+  admin_invited: boolean;
+  stay_place: string | null;
+  stay_room: string | null;
+  stay_note: string | null;
 };

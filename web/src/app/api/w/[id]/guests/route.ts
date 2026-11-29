@@ -11,7 +11,7 @@ export const GET = handle<{ id: string }>(async (_req, { id }) => {
   const members = await asUser(s, (tx) =>
     tx.query(
       `select m.user_id, m.role, m.display_name, m.phone, m.scope, m.status, m.admin_permissions,
-              m.joined_at, m.removed_at,
+              m.joined_at, m.removed_at, (m.admin_invited_at is not null) as admin_invited, m.stay_place, m.stay_room, m.stay_note,
               (select count(*)::int from public.media md
                 where md.wedding_id = m.wedding_id and md.uploader_id = m.user_id and md.status = 'live') as photos,
               (select fn.name from public.join_links l

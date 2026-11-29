@@ -31,7 +31,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
 const MESSAGES: Record<string, string> = {
   offline: "No signal right now. We'll keep trying - you can carry on.",
   not_signed_in: "Please sign in again.",
-  host_sign_in_required: "This needs a verified phone number or email. Please sign in as a host.",
+  host_sign_in_required: "This needs a confirmed email. Please confirm your email first.",
   auth_failed: "That code didn't work. Please check it and try again.",
   invalid_link: "This invitation link isn't active any more. Please ask the family for the latest one.",
   link_not_open_yet: "This link opens closer to the day. Please try again later.",
@@ -40,7 +40,7 @@ const MESSAGES: Record<string, string> = {
   guest_cap_reached: "The guest list is full for now. Please let the family know so they can make room.",
   wedding_closed: "This wedding's app has been closed by the family.",
   wedding_not_open: "The family is still preparing the app. Please try this link again soon.",
-  co_host_limit_reached: "This wedding already has 10 co-owners. Remove one to add another.",
+  co_host_limit_reached: "Your pack's co-owner places are all taken. Remove one, or upgrade for more.",
   invalid_name: "Please enter your name (up to 80 characters).",
   not_host: "Only the wedding's admins can do this.",
   not_owner: "Only the main owner can do this.",
@@ -68,6 +68,15 @@ const MESSAGES: Record<string, string> = {
   service_not_configured: "We're putting the final touches on our service. Please try again shortly.",
   server_error: "Something went wrong on our side. Please try again.",
   limit_reached: "A limit has been reached.",
+  email_in_use: "That email already has a Jharokha account. Please use another email, or sign in with that one and open the wedding link again.",
+  no_admin_invite: "This invitation to be an admin is no longer open. Please ask the couple's family.",
+  already_verified: "Your email is already confirmed.",
+  feature_locked: "This is part of a bigger pack.",
+  test_mode_off: "Real payments are on, so test resets are switched off.",
+  has_real_payments: "This wedding has real payments, so it can't be reset.",
+  room_not_found: "That chat isn't available.",
+  file_too_large: "That file is too large. Please choose a smaller one.",
+  invalid_hashtag: "A hashtag can only have letters, numbers and _ (no spaces).",
 };
 
 export function friendly(e: unknown): string {

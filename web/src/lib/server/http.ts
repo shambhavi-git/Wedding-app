@@ -34,7 +34,10 @@ export function errorResponse(e: unknown) {
     Response.json({ error, detail }, { status, headers: { "cache-control": "no-store" } });
   if (e instanceof HttpError) return body(e.status, e.message);
   if (e instanceof ServiceUnavailable) return body(503, "service_not_configured");
-  if (e instanceof AuthError) return body(e.status === 429 ? 429 : 400, "auth_failed", e.message);
+  if (e instanceof AuthError) {
+    if (e.message === "email_in_use") return body(409, "email_in_use");
+    return body(e.status === 429 ? 429 : 400, "auth_failed", e.message);
+  }
   if (e instanceof z.ZodError) return body(400, "invalid_input", e.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
   const err = e as { code?: string; message?: string };
   if (err && typeof err.code === "string" && /^[0-9A-Z]{5}$/.test(err.code)) {

@@ -252,6 +252,162 @@ await o.goto(`${base}/w/${weddingId}/admin/invite`);
 await o.waitForTimeout(600);
 await shot(o, "45-owner-invite-reader");
 
+// ------------------------------------------------------------------ the couple's touch, story, blessings
+step("owner: wedding's touch");
+const monoPng = await o.evaluate(() => {
+  const c = document.createElement("canvas");
+  c.width = 600;
+  c.height = 400;
+  const x = c.getContext("2d");
+  x.fillStyle = "#fffdf8";
+  x.fillRect(0, 0, 600, 400);
+  x.fillStyle = "#8a1c2b";
+  x.font = "italic bold 220px serif";
+  x.fillText("A", 90, 290);
+  x.fillStyle = "#b8862f";
+  x.font = "italic 120px serif";
+  x.fillText("&", 260, 270);
+  x.fillStyle = "#8a1c2b";
+  x.font = "italic bold 220px serif";
+  x.fillText("V", 350, 290);
+  return c.toDataURL("image/png").split(",")[1];
+});
+writeFileSync(`${out}/_monogram.png`, Buffer.from(monoPng, "base64"));
+await o.goto(`${base}/w/${weddingId}/admin/touch`);
+await o.getByLabel("Your hashtag").fill("#AshaKiVikram");
+await o.getByLabel("A line of your own").fill("Two hearts, one forever");
+await o.getByRole("button", { name: "Save", exact: true }).click();
+await o.waitForTimeout(800);
+await o.locator('input[type="file"]').setInputFiles(`${out}/_monogram.png`);
+await o.waitForTimeout(800);
+await shot(o, "60-owner-touch-preview", true);
+await o.getByRole("button", { name: "Use these initials" }).click();
+await o.waitForTimeout(1500);
+
+step("owner: our story");
+await o.goto(`${base}/w/${weddingId}/admin/story`);
+await o.waitForTimeout(800);
+const storyFiles = [];
+for (const [n, colors] of [["a", ["#5b0f1e", "#e3c07a"]], ["b", ["#1f3b4d", "#f4d9a8"]], ["c", ["#3d1f4d", "#f0b8c8"]]]) {
+  const b64 = await o.evaluate(([c1, c2, label]) => {
+    const c = document.createElement("canvas");
+    c.width = 1200;
+    c.height = 1600;
+    const x = c.getContext("2d");
+    const grd = x.createRadialGradient(600, 700, 50, 600, 800, 900);
+    grd.addColorStop(0, c2);
+    grd.addColorStop(1, c1);
+    x.fillStyle = grd;
+    x.fillRect(0, 0, 1200, 1600);
+    x.fillStyle = "rgba(255,250,241,0.85)";
+    x.font = "italic 110px serif";
+    x.fillText(label, 360, 800);
+    return c.toDataURL("image/jpeg", 0.88).split(",")[1];
+  }, [colors[0], colors[1], `Moment ${n.toUpperCase()}`]);
+  writeFileSync(`${out}/_story-${n}.jpg`, Buffer.from(b64, "base64"));
+  storyFiles.push(`${out}/_story-${n}.jpg`);
+}
+await o.locator('input[type="file"][multiple]').setInputFiles(storyFiles);
+await o.waitForFunction(() => document.body.innerText.includes("3 of 12"), null, { timeout: 30000 });
+await o.waitForTimeout(1200);
+await shot(o, "61-owner-story", true);
+
+step("guest home: story, touch, blessing");
+await g.goto(`${base}/w/${weddingId}`);
+await g.waitForTimeout(2500);
+await shot(g, "62-guest-home-story", true);
+await g.getByRole("button", { name: /Leave a blessing/ }).click();
+await g.getByRole("textbox", { name: "Write your blessing" }).fill("May your home always be full of laughter and music.");
+await shot(g, "63-guest-blessing");
+await g.getByRole("button", { name: "Send with love" }).click();
+await g.waitForTimeout(800);
+await g.getByRole("button", { name: "Open our story" }).click();
+await g.waitForTimeout(1200);
+await shot(g, "64-guest-story-viewer");
+await g.getByRole("button", { name: "Close" }).first().click();
+
+step("owner: blessings inbox");
+await o.goto(`${base}/w/${weddingId}/admin/blessings`);
+await o.waitForTimeout(1000);
+await shot(o, "65-owner-blessings");
+
+// ------------------------------------------------------------------ Shahi: chat, rooms, admins
+step("upgrade to Shahi (test payment)");
+await o.goto(`${base}/w/${weddingId}/admin/billing`);
+await o.waitForTimeout(800);
+await o.evaluate(async (id) => {
+  const r = await (await fetch(`/api/w/${id}/checkout`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ packId: "shahi", extraGuestBlocks: 0, extraPhotoBlocks: 0 }) })).json();
+  await fetch("/api/payments/demo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ orderId: r.orderId }) });
+}, weddingId);
+
+step("owner: announcement + group");
+await o.goto(`${base}/w/${weddingId}/chat`);
+await o.waitForTimeout(1000);
+await o.getByRole("link", { name: /Announcements/ }).click();
+await o.waitForURL(/\/chat\/[0-9a-f-]{36}/);
+await o.getByLabel("Message").fill("Buses to the palace leave at 6 pm from the lobby.");
+await o.getByRole("button", { name: "Send" }).click();
+await o.waitForTimeout(800);
+await o.goto(`${base}/w/${weddingId}/chat`);
+await o.getByRole("button", { name: /New group/ }).click();
+await o.getByLabel("Group name").fill("Bride's cousins");
+await o.getByRole("button", { name: /Meera/ }).click();
+await shot(o, "66-owner-new-group");
+await o.getByRole("button", { name: /Create group/ }).click();
+await o.waitForURL(/\/chat\/[0-9a-f-]{36}/);
+await o.getByLabel("Message").fill("Sangeet practice at 4 in the courtyard!");
+await o.getByRole("button", { name: "Send" }).click();
+await o.waitForTimeout(800);
+
+step("guest: chat");
+await g.goto(`${base}/w/${weddingId}/chat`);
+await g.waitForTimeout(1200);
+await shot(g, "67-guest-chat-list");
+await g.getByRole("link", { name: /Bride's cousins/ }).click();
+await g.waitForURL(/\/chat\/[0-9a-f-]{36}/);
+await g.getByLabel("Message").fill("Coming! \u{1F483}");
+await g.getByRole("button", { name: "Send" }).click();
+await g.waitForTimeout(800);
+await shot(g, "68-guest-chat-room");
+await o.waitForTimeout(4500);
+await shot(o, "69-owner-chat-room-polled");
+
+step("owner: room + make admin");
+await o.goto(`${base}/w/${weddingId}/admin/guests`);
+await o.waitForTimeout(1000);
+await o.getByRole("button", { name: /Meera/ }).first().click();
+await o.getByLabel("Room number").fill("214");
+await o.getByLabel("Note").fill("Check-in from 2 pm");
+await shot(o, "70-owner-guest-sheet");
+await o.getByRole("button", { name: "Save room" }).click();
+await o.waitForTimeout(800);
+await o.getByRole("button", { name: /Meera/ }).first().click();
+await o.getByRole("button", { name: "Make admin" }).click();
+await o.getByRole("button", { name: "Make admin" }).last().click();
+await o.waitForTimeout(1000);
+
+step("guest: room + admin invite");
+await g.goto(`${base}/w/${weddingId}`);
+await g.waitForTimeout(2000);
+await shot(g, "71-guest-home-room-invite", true);
+await g.getByRole("button", { name: /You've been made an admin/ }).click();
+await g.getByLabel("Your email").fill("meera@example.com");
+await g.getByRole("button", { name: "Send me a code" }).click();
+await g.getByLabel("Code").fill("123456");
+await shot(g, "72-guest-admin-code");
+await g.getByRole("button", { name: /Confirm and become admin/ }).click();
+await g.waitForURL(/\/admin/, { timeout: 15000 });
+await g.waitForTimeout(1200);
+await shot(g, "73-new-admin-cockpit");
+
+step("owner: more + founder console");
+await o.goto(`${base}/w/${weddingId}/admin/more`);
+await o.waitForTimeout(800);
+await shot(o, "74-owner-more", true);
+await o.goto(`${base}/founder`);
+await o.waitForTimeout(1500);
+await shot(o, "75-founder-console", true);
+
 // ------------------------------------------------------------------ laptop
 step("laptop");
 const lap = await browser.newContext({ viewport: { width: 1440, height: 900 } });

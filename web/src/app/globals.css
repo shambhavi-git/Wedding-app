@@ -370,6 +370,12 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.5; }
   100% { transform: translate(var(--bx), var(--by)) rotate(var(--br)) scale(1); opacity: 0; }
 }
 @keyframes slow-spin { to { transform: rotate(360deg); } }
+/* Our story: slow push-in and drift, alternating direction per photo. */
+@keyframes ken-burns-a { from { transform: scale(1.04) translate(0, 0); } to { transform: scale(1.18) translate(-3%, -2%); } }
+@keyframes ken-burns-b { from { transform: scale(1.18) translate(3%, 2%); } to { transform: scale(1.04) translate(0, 0); } }
+.ken-a { animation: ken-burns-a 7s ease-in-out both; }
+.ken-b { animation: ken-burns-b 7s ease-in-out both; }
+@media (prefers-reduced-motion: reduce) { .ken-a, .ken-b { animation: none; } }
 @keyframes flicker {
   0%, 100% { transform: scale(1) translateY(0); opacity: 1; }
   40% { transform: scale(1.06, 0.96) translateY(-1px); opacity: 0.92; }

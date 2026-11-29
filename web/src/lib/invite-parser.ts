@@ -25,6 +25,8 @@ export type ParsedInvite = {
   coupleTwo: string | null;
   familyLine: string | null;
   city: string | null;
+  /** The couple's hashtag, e.g. "#AshaKiVikram". */
+  hashtag: string | null;
   functions: ParsedFunction[];
   warnings: string[];
 };
@@ -252,6 +254,16 @@ function findCity(text: string) {
 
 // ---------------------------------------------------------------- main
 
+/**
+ * The couple's wedding hashtag. Cards print it as "#AshaKiVikram" (OCR sometimes
+ * adds a space after the #). The longest one wins (a card may also show #love).
+ */
+export function findHashtag(raw: string): string | null {
+  const tags = Array.from(raw.matchAll(/#\s?([A-Za-z][A-Za-z0-9_]{2,59})/g), (m) => m[1]);
+  if (!tags.length) return null;
+  return "#" + tags.sort((a, b) => b.length - a.length)[0];
+}
+
 export function parseInvite(raw: string, opts: { yearHint?: number | null; today?: Date } = {}): ParsedInvite {
   const text = normalise(raw);
   // "Baraat at 6 pm, Pheras at 9 pm" -> one line per function.
@@ -392,5 +404,5 @@ export function parseInvite(raw: string, opts: { yearHint?: number | null; today
   if (!merged.length) warnings.push("We couldn't find any functions in this invite. You can add them yourself in a minute.");
 
   const couple = findCouple(lines);
-  return { coupleOne: couple.one, coupleTwo: couple.two, familyLine: findFamily(lines), city: findCity(text), functions: merged, warnings };
+  return { coupleOne: couple.one, coupleTwo: couple.two, familyLine: findFamily(lines), city: findCity(text), hashtag: findHashtag(raw), functions: merged, warnings };
 }

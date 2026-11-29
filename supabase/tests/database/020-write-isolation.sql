@@ -99,6 +99,26 @@ returns table (tbl text, op text, stmt text) language sql stable as $$
     ('removal_requests', 'update', format($q$update public.removal_requests set resolved_at = now() where wedding_id = %L$q$, tests.w(w))),
     ('removal_requests', 'delete', format($q$delete from public.removal_requests where wedding_id = %L$q$, tests.w(w))),
 
+    ('chat_rooms', 'insert', format($q$insert into public.chat_rooms (wedding_id, kind, name) values (%L, 'group', 'x')$q$, tests.w(w))),
+    ('chat_rooms', 'update', format($q$update public.chat_rooms set posting = 'everyone' where wedding_id = %L$q$, tests.w(w))),
+    ('chat_rooms', 'delete', format($q$delete from public.chat_rooms where wedding_id = %L$q$, tests.w(w))),
+
+    ('chat_members', 'insert', format($q$insert into public.chat_members (wedding_id, room_id, user_id) values (%L, %L, auth.uid())$q$, tests.w(w), tests.id('room', w || '_cousins'))),
+    ('chat_members', 'update', format($q$update public.chat_members set added_at = now() where wedding_id = %L$q$, tests.w(w))),
+    ('chat_members', 'delete', format($q$delete from public.chat_members where wedding_id = %L$q$, tests.w(w))),
+
+    ('chat_messages', 'insert', format($q$insert into public.chat_messages (wedding_id, room_id, sender_id, sender_name, body) select %L, id, auth.uid(), '', 'x' from public.chat_rooms where wedding_id = %L$q$, tests.w(w), tests.w(w))),
+    ('chat_messages', 'update', format($q$update public.chat_messages set body = 'forged' where wedding_id = %L$q$, tests.w(w))),
+    ('chat_messages', 'delete', format($q$delete from public.chat_messages where wedding_id = %L$q$, tests.w(w))),
+
+    ('blessings', 'insert', format($q$insert into public.blessings (wedding_id, sender_id, sender_name, body) values (%L, auth.uid(), '', 'x')$q$, tests.w(w))),
+    ('blessings', 'update', format($q$update public.blessings set read_at = now(), body = 'forged' where wedding_id = %L$q$, tests.w(w))),
+    ('blessings', 'delete', format($q$delete from public.blessings where wedding_id = %L$q$, tests.w(w))),
+
+    ('couple_photos', 'insert', format($q$insert into public.couple_photos (wedding_id, id, storage_key, created_by) values (%L, %L, %L, auth.uid())$q$, tests.w(w), tests.id('cp', w || '_new'), 'w/' || tests.w(w) || '/c/' || tests.id('cp', w || '_new') || '.jpg')),
+    ('couple_photos', 'update', format($q$update public.couple_photos set status = 'live', sort = 5 where wedding_id = %L$q$, tests.w(w))),
+    ('couple_photos', 'delete', format($q$delete from public.couple_photos where wedding_id = %L$q$, tests.w(w))),
+
     ('features', 'insert', $q$insert into public.features (id, kind, name, description, sort) values ('free', 'section', 'x', 'x', 1)$q$),
     ('features', 'update', $q$update public.features set name = name$q$),
     ('features', 'delete', $q$delete from public.features$q$),
@@ -142,7 +162,7 @@ begin
     perform tests.login('a_' || role);
     for s in
       select * from tests.write_statements('a')
-      where not (op = 'insert' and tbl in ('media', 'media_reports', 'shagun_notes'))
+      where not (op = 'insert' and tbl in ('media', 'media_reports', 'shagun_notes', 'blessings'))
     loop
       return next ok(tests.write_blocked(s.stmt),
         format('a_%s cannot %s %s of own wedding', role, s.op, s.tbl));
@@ -152,7 +172,7 @@ begin
   -- Removed guests and outsiders cannot upload or report either.
   foreach role in array array['a_removed', 'outsider', 'oldlink'] loop
     perform tests.login(role);
-    for s in select * from tests.write_statements('a') where op = 'insert' and tbl in ('media', 'media_reports', 'shagun_notes') loop
+    for s in select * from tests.write_statements('a') where op = 'insert' and tbl in ('media', 'media_reports', 'shagun_notes', 'blessings', 'chat_messages') loop
       return next ok(tests.write_blocked(s.stmt), format('%s cannot %s %s of wedding a', role, s.op, s.tbl));
     end loop;
   end loop;

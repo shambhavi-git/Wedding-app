@@ -23,6 +23,8 @@ export default function Guests() {
   const [tab, setTab] = useState<"guests" | "team" | "removed">("guests");
   const [sel, setSel] = useState<Member | null>(null);
   const [busy, setBusy] = useState(false);
+  const [stay, setStay] = useState({ place: "", room: "", note: "" });
+  const rooms = Boolean(b.features.find((f) => f.feature_id === "stays")?.included);
   const manage = can(b.me, "guests");
   const owner = b.me.role === "owner";
 
@@ -37,8 +39,8 @@ export default function Guests() {
   async function act(m: Member, body: Record<string, unknown>, msg: string) {
     setBusy(true);
     try {
-      await api(`/api/w/${b.wedding.id}/members/${m.user_id}`, { body });
-      toast(msg);
+      const r = await api<{ result?: string }>(`/api/w/${b.wedding.id}/members/${m.user_id}`, { body });
+      toast(r.result === "invited" ? `Invite sent - ${m.display_name} will see it on their home screen and confirm their email` : msg);
       setSel(null);
       await reload();
     } catch (e) {
@@ -81,7 +83,7 @@ export default function Guests() {
           <ul className="card divide-y divide-line-soft overflow-hidden">
             {list.map((m) => (
               <li key={m.user_id}>
-                <button className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-gold-pale/30" onClick={() => setSel(m)}>
+                <button className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-gold-pale/30" onClick={() => { setSel(m); setStay({ place: "", room: m.stay_room ?? "", note: m.stay_note ?? "" }); }}>
                   <span className="grid h-11 w-11 flex-none place-items-center rounded-full bg-gold-pale font-display text-lg font-semibold text-primary ring-1 ring-line">{m.display_name.charAt(0).toUpperCase()}</span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5 truncate text-[16px] font-medium text-ink">
@@ -93,7 +95,9 @@ export default function Guests() {
                       {m.status === "removed" ? `Removed ${m.removed_at ? relative(m.removed_at) : ""}` : `Joined ${relative(m.joined_at)}`}
                       {m.via_function ? ` · ${m.via_function} link` : ""}
                       {m.photos ? ` · ${m.photos} photo${m.photos > 1 ? "s" : ""}` : ""}
+                      {m.stay_room ? ` · Room ${m.stay_room}` : ""}
                     </span>
+                    {m.admin_invited && m.status === "active" && <span className="mt-0.5 inline-block rounded-full bg-gold-pale px-2 py-0.5 text-[11px] text-gold-deep">Admin invite waiting</span>}
                   </span>
                   <IconChevronRight className="h-5 w-5 text-gold" />
                 </button>
@@ -107,7 +111,38 @@ export default function Guests() {
         {sel && (
           <>
             <p className="-mt-2 mb-4 text-ink-soft">{ROLE_LABEL[sel.role]}{sel.phone ? ` · ${sel.phone}` : ""} · joined {relative(sel.joined_at)}</p>
+            {sel.status === "active" && rooms && manage && (
+              <div className="mb-4 rounded-2xl bg-surface p-4 ring-1 ring-line-soft">
+                <p className="font-display text-lg font-semibold text-primary">Room</p>
+                <p className="mb-2 text-sm text-ink-soft">{sel.display_name.split(" ")[0]} sees this on their home screen. Nobody else does.</p>
+                <input className="input" placeholder="Room number, e.g. 214" maxLength={30} value={stay.room} onChange={(e) => setStay({ ...stay, room: e.target.value })} aria-label="Room number" />
+                <input className="input mt-2" placeholder="Note, e.g. Check-in from 2 pm" maxLength={200} value={stay.note} onChange={(e) => setStay({ ...stay, note: e.target.value })} aria-label="Note" />
+                <div className="mt-2 flex gap-2">
+                  <button className="btn btn-primary btn-sm flex-1" disabled={busy} onClick={() => void act(sel, { action: "stay", ...stay }, stay.room || stay.note ? `Room saved for ${sel.display_name}` : "Room cleared")}>Save room</button>
+                  {(sel.stay_room || sel.stay_note) && <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void act(sel, { action: "stay", place: "", room: "", note: "" }, "Room cleared")}>Clear</button>}
+                </div>
+              </div>
+            )}
             <div className="space-y-2">
+              {sel.status === "active" && (sel.role === "guest" || sel.role === "photographer") && owner && !sel.admin_invited && (
+                <button className="btn btn-primary btn-block" disabled={busy} onClick={async () => {
+                  const used = members.filter((m) => m.status === "active" && m.role === "co_host").length;
+                  if (used >= b.wedding.co_host_cap) return toast(`Your pack has ${b.wedding.co_host_cap} co-owner places and they're all taken.`, "error");
+                  if (await confirm({
+                    title: `Make ${sel.display_name} an admin?`,
+                    body: `They get every control (you can change them in Team any time). If they joined with just their name, they confirm their email first. ${used + 1} of ${b.wedding.co_host_cap} co-owner places will be used.`,
+                    action: "Make admin",
+                  })) await act(sel, { action: "make_admin" }, `${sel.display_name} is now an admin`);
+                }}>
+                  <IconCrown className="h-4 w-4" /> Make admin
+                </button>
+              )}
+              {sel.status === "active" && sel.admin_invited && owner && (
+                <>
+                  <p className="rounded-2xl bg-gold-pale/60 p-3 text-sm text-ink">Waiting for {sel.display_name} to confirm their email. They see the invite on their home screen.</p>
+                  <button className="btn btn-ghost btn-block" disabled={busy} onClick={() => void act(sel, { action: "cancel_admin" }, "Admin invite cancelled")}>Cancel admin invite</button>
+                </>
+              )}
               {sel.status === "active" && sel.role === "guest" && owner && (
                 <button className="btn btn-ghost btn-block" disabled={busy} onClick={() => void act(sel, { action: "role", role: "photographer" }, `${sel.display_name} can now upload to every function`)}>
                   <IconCamera className="h-4 w-4" /> Make photographer

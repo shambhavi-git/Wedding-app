@@ -129,5 +129,9 @@ eq("tithi warning", e.warnings.some((w) => w.includes("Hindu calendar")), true);
 const f = parseInvite("Lorem ipsum dolor sit amet", { today });
 eq("nothing found -> helpful warning", [f.functions.length, f.warnings.length > 0], [0, true]);
 
+// --- hashtags
+eq("hashtag found", parseInvite("Join us! #love  # AshaKiVikram  Sangeet 6 pm", { today }).hashtag, "#AshaKiVikram");
+eq("no hashtag", f.hashtag, null);
+
 console.log(fails ? `\n${fails} parser test(s) failed` : "\nAll parser tests passed");
 process.exit(fails ? 1 : 0);

@@ -268,18 +268,27 @@ export function PetalBurst({ count = 26 }: { count?: number }) {
   );
 }
 
-export function Monogram({ a, b, className = "h-28 w-28", light = false }: { a?: string | null; b?: string | null; className?: string; light?: boolean }) {
+/**
+ * The couple's initials inside a turning mandala. When the couple uploaded the
+ * initials designed for their invitation (src), those are shown instead.
+ */
+export function Monogram({ a, b, src, className = "h-28 w-28", light = false }: { a?: string | null; b?: string | null; src?: string | null; className?: string; light?: boolean }) {
   const i1 = (a ?? "").trim().charAt(0).toUpperCase();
   const i2 = (b ?? "").trim().charAt(0).toUpperCase();
   return (
     <div className={`relative grid place-items-center ${className}`}>
       <Mandala className={`absolute inset-0 ${light ? "text-gold-light/60" : "text-gold/50"} slow-spin`} />
       <div className={`absolute inset-[18%] rounded-full ${light ? "bg-bg-deep/70 ring-1 ring-gold-light/50" : "bg-surface ring-1 ring-line"}`} />
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt={`${a ?? ""} & ${b ?? ""}`} className="relative h-[52%] w-[52%] object-contain" draggable={false} />
+      ) : (
       <p className="script foil relative text-[clamp(1.6rem,6vw,2.6rem)]">
         {i1}
         <span className="mx-0.5 text-[0.7em]">&amp;</span>
         {i2}
       </p>
+      )}
     </div>
   );
 }

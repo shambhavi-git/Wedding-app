@@ -5,7 +5,7 @@ export const maxDuration = 60;
 
 /**
  * Daily (03:00 India time): galleries past their pack's retention date are
- * closed - photos and invite files are deleted from storage, photo rows are
+ * closed - photos, couple photos and invite files are deleted from storage, photo rows are
  * removed, and the wedding is archived. Database rules already hide these
  * photos from the moment the date passes; this frees the storage.
  * Vercel Cron calls it with "Authorization: Bearer <CRON_SECRET>".
@@ -28,11 +28,13 @@ export async function GET(req: Request) {
         [id],
       );
       const invites = await tx.query<{ k: string }>("select file_key as k from public.parse_jobs where wedding_id = $1", [id]);
-      return [...media, ...invites].map((r) => r.k).filter(Boolean);
+      const couple = await tx.query<{ k: string }>("select storage_key as k from public.couple_photos where wedding_id = $1", [id]);
+      return [...media, ...invites, ...couple].map((r) => r.k).filter(Boolean);
     });
     await deleteObjects(keys);
     await asService(async (tx) => {
       await tx.query("delete from public.media where wedding_id = $1", [id]);
+      await tx.query("delete from public.couple_photos where wedding_id = $1", [id]);
       await tx.query("update public.weddings set status = 'archived' where id = $1", [id]);
       await tx.query(
         "insert into public.audit_log (wedding_id, actor_id, action, target) values ($1, null, 'gallery.closed', $2)",

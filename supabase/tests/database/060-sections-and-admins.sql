@@ -8,18 +8,18 @@ select tests.seed();
 
 -- What the admin centre and guests see ------------------------------------------------
 select tests.login('a_cohost2');
-select is((select count(*)::int from public.get_wedding_features(tests.w('a'))), 10,
+select is((select count(*)::int from public.get_wedding_features(tests.w('a'))), 12,
   'every admin sees the full feature list in the admin centre');
 select set_eq(
   $$select feature_id from public.get_wedding_features(tests.id('wedding', 'a')) where not included$$,
-  $$values ('photographer'), ('chat')$$, 'on the Utsav pack, Photographer upload and Chat are greyed out');
+  $$values ('photographer'), ('chat'), ('stays')$$, 'on the Utsav pack, Photographer upload, Chat and Rooms are greyed out');
 select is((select cheapest_pack from public.get_wedding_features(tests.w('a')) where feature_id = 'photographer'), 'shahi',
   'a greyed-out feature says which pack unlocks it');
 
 select tests.login('a_guest');
 select set_eq(
   $$select feature_id from public.get_wedding_features(tests.id('wedding', 'a'))$$,
-  $$values ('itinerary'), ('venues'), ('menus'), ('gallery'), ('shagun'), ('couple_story')$$,
+  $$values ('itinerary'), ('venues'), ('menus'), ('gallery'), ('shagun'), ('couple_story'), ('blessings')$$,
   'guests get only the live sections, never tools or locked features');
 select tests.login('outsider');
 select is((select count(*)::int from public.get_wedding_features(tests.w('a'))), 0, 'outsiders get nothing');
@@ -155,7 +155,7 @@ create temp table draft_link on commit drop as select * from public.create_join_
 grant select on draft_link to public;
 select lives_ok(format($q$insert into public.functions (wedding_id, name) values (%L, 'Sangeet')$q$, (select id from draft)),
   'a host sets up functions before paying');
-select is((select count(*)::int from public.get_wedding_features((select id from draft)) where not included), 10,
+select is((select count(*)::int from public.get_wedding_features((select id from draft)) where not included), 12,
   'before payment, every feature shows greyed out with its pack');
 select tests.login('mum');
 select throws_ok((select format('select public.join_wedding(%L, %L)', token, 'Early guest') from draft_link),

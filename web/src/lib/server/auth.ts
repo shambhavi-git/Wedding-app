@@ -222,3 +222,46 @@ export async function signInAnonymously(): Promise<Session> {
 export async function sessionOrAnonymous(): Promise<Session> {
   return (await getSession()) ?? (await signInAnonymously());
 }
+
+// ---------------------------------------------------------------- guest -> verified (admin invites)
+
+/**
+ * A guest who joined with only a name confirms an email so they can become an
+ * admin. Their account (and everything they did) stays the same; it just
+ * stops being anonymous. Sends a code or link to the email.
+ */
+export async function startEmailUpgrade(email: string, redirectTo: string): Promise<{ localCode?: string }> {
+  if (backend() === "local") return { localCode: LOCAL_OTP };
+  const at = (await cookies()).get(AT)?.value;
+  if (!at) throw new AuthError("not_signed_in", 401);
+  const res = await fetch(`${env.supabaseUrl()}/auth/v1/user?redirect_to=${encodeURIComponent(redirectTo)}`, {
+    method: "PUT",
+    headers: { apikey: env.supabaseAnonKey(), authorization: `Bearer ${at}`, "content-type": "application/json" },
+    body: JSON.stringify({ email }),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    const msg = String(json.msg ?? json.error_description ?? json.message ?? "auth_failed");
+    if (/already/i.test(msg) || json.error_code === "email_exists") throw new AuthError("email_in_use", 409);
+    throw new AuthError(msg, res.status);
+  }
+  return {};
+}
+
+/** Finishes the email confirmation with the code from the email. */
+export async function verifyEmailUpgrade(session: Session, email: string, code: string): Promise<Session> {
+  if (backend() === "local") {
+    if (code !== LOCAL_OTP) throw new AuthError("Token has expired or is invalid");
+    const other = await localFindUser({ email });
+    if (other && other !== session.sub) throw new AuthError("email_in_use", 409);
+    await localEnsureUser(session.sub, { email, anonymous: false });
+    await setTokens(await localTokens(session.sub, { email, is_anonymous: false }));
+    return { sub: session.sub, is_anonymous: false, email };
+  }
+  const pair = await gotrue<TokenPair>("/verify", { type: "email_change", email, token: code });
+  await setTokens(pair);
+  const p = await verify(pair.access_token);
+  if (!p) throw new AuthError("auth_failed");
+  return toSession(p);
+}

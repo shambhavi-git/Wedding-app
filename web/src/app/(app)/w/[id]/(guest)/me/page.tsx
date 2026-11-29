@@ -40,7 +40,7 @@ export default function Me() {
 
   return (
     <main className="page px-4 pt-[max(env(safe-area-inset-top),16px)]">
-      <div className="mt-6 flex justify-center"><Monogram a={b.wedding.couple_one} b={b.wedding.couple_two} className="h-20 w-20" /></div>
+      <div className="mt-6 flex justify-center"><Monogram a={b.wedding.couple_one} b={b.wedding.couple_two} src={b.wedding.monogram_url} className="h-20 w-20" /></div>
       <SectionTitle kicker={`${b.wedding.couple_one} & ${b.wedding.couple_two}`} title="You" className="mt-2" />
 
       <div className="card-royal mt-6 p-5">

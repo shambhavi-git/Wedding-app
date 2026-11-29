@@ -104,3 +104,69 @@ function readExif(v: DataView, tiff: number): Date | null {
   const d = new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}+05:30`);
   return Number.isNaN(d.getTime()) ? null : d;
 }
+
+/** A couple photo for "Our story": sharp on big phones, light to load. */
+export async function prepareCouplePhoto(file: Blob): Promise<{ blob: Blob; width: number; height: number }> {
+  const src = await decode(file);
+  const out = await draw(src, 1800, 0.85);
+  if ("close" in src) src.close();
+  return { blob: out.blob, width: out.w, height: out.h };
+}
+
+/**
+ * The couple's designed initials as a PNG. A photo or scan of the card usually
+ * has a light paper background: with clearLight on, light pixels fade to
+ * transparent and the result is trimmed to the artwork, so it sits cleanly on
+ * maroon or ivory.
+ */
+export async function prepareMonogram(file: Blob, clearLight: boolean): Promise<Blob> {
+  const src = await decode(file);
+  const sw = "naturalWidth" in src ? src.naturalWidth : src.width;
+  const sh = "naturalHeight" in src ? src.naturalHeight : src.height;
+  const scale = Math.min(1, 900 / Math.max(sw, sh));
+  const w = Math.max(1, Math.round(sw * scale));
+  const h = Math.max(1, Math.round(sh * scale));
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(src, 0, 0, w, h);
+  if ("close" in src) src.close();
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  let minX = w, minY = h, maxX = -1, maxY = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (clearLight) {
+        // Lightness 0..1; anything near paper-white fades out smoothly.
+        const l = (Math.max(d[i], d[i + 1], d[i + 2]) + Math.min(d[i], d[i + 1], d[i + 2])) / 510;
+        const sat = (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2])) / 255;
+        const fade = l > 0.93 ? 0 : l > 0.8 && sat < 0.25 ? (0.93 - l) / 0.13 : 1;
+        d[i + 3] = Math.round(d[i + 3] * fade);
+      }
+      if (d[i + 3] > 24) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  if (maxX < 0) throw new Error("empty_image");
+  const pad = 6;
+  const cx = Math.max(0, minX - pad), cy = Math.max(0, minY - pad);
+  const cw = Math.min(w, maxX + pad + 1) - cx, ch = Math.min(h, maxY + pad + 1) - cy;
+  const out = document.createElement("canvas");
+  out.width = cw;
+  out.height = ch;
+  out.getContext("2d")!.drawImage(c, cx, cy, cw, ch, 0, 0, cw, ch);
+  return new Promise((resolve, reject) => out.toBlob((b) => (b ? resolve(b) : reject(new Error("encode_failed"))), "image/png"));
+}
+
+/** Send a prepared file to a signed upload target from our API. */
+export async function putToTarget(t: { url: string; headers: Record<string, string> }, blob: Blob) {
+  const res = await fetch(t.url, { method: "PUT", headers: t.headers, body: blob });
+  if (!res.ok) throw new Error(`upload_failed_${res.status}`);
+}

@@ -11,7 +11,7 @@ import { dateOnly, plural, weddingDates } from "@/lib/client/format";
 import { ShareCard, type JoinLink } from "@/components/app/ShareCard";
 import { UpsellCard } from "@/components/app/Upsell";
 import { Diya, Monogram, PetalBurst } from "@/components/ui/kit";
-import { IconCalendar, IconCard, IconCheck, IconChevronRight, IconCrown, IconGallery, IconGift, IconLock, IconMenu, IconPin, IconUsers, IconEdit } from "@/components/motifs/Icons";
+import { IconCalendar, IconCard, IconCheck, IconChevronRight, IconCrown, IconGallery, IconGift, IconHash, IconImage, IconLock, IconMenu, IconPin, IconUsers, IconEdit } from "@/components/motifs/Icons";
 
 type Stats = { guests: number; guests_today: number; co_hosts: number; photos: number; photos_today: number; open_reports: number; shagun_notes: number; functions: number; menus: number; venues: number; perFunction: { id: string; name: string; photos: number }[] };
 
@@ -36,10 +36,13 @@ function Home() {
   const weddingLink = links.data?.links.find((l) => l.role === "guest" && !l.function_id);
   const pack = packById(w.pack_id);
   const shagunIncluded = b.features.find((f) => f.feature_id === "shagun")?.included;
+  const storyIncluded = b.features.find((f) => f.feature_id === "couple_story")?.included;
 
   const steps = [
     { done: Boolean(w.welcome_note || w.family_line), title: "Your welcome", sub: "A note guests see on arrival", href: `${base}/details`, icon: IconEdit },
     { done: (s?.functions ?? b.functions.length) > 0, title: "Itinerary", sub: "Add functions, or let your invite fill them in", href: `${base}/plan`, icon: IconCalendar },
+    { done: Boolean(w.hashtag || w.tagline || w.monogram_url), title: "Your wedding's touch", sub: "Hashtag, a line of your own, designed initials", href: `${base}/touch`, icon: IconHash, optional: true },
+    ...(storyIncluded ? [{ done: b.couplePhotos.length > 0, title: "Our story", sub: "Photos of the two of you, animated for guests", href: `${base}/story`, icon: IconImage }] : []),
     { done: (s?.venues ?? b.venues.length) > 0, title: "Venues", sub: "With map links for every guest", href: `${base}/plan#venues`, icon: IconPin },
     { done: (s?.menus ?? b.menus.length) > 0, title: "Menu cards", sub: "One for every meal", href: `${base}/plan`, icon: IconMenu },
     ...(shagunIncluded ? [{ done: Boolean(b.shagun) && b.goals.length > 0, title: "Shagun wishlist", sub: "Your UPI ID and dreams", href: `${base}/shagun`, icon: IconGift }] : []),
@@ -52,7 +55,7 @@ function Home() {
       {welcome && (
         <div className="card-dark relative overflow-hidden p-6 text-center">
           <PetalBurst count={20} />
-          <Monogram a={w.couple_one} b={w.couple_two} className="mx-auto h-20 w-20" light />
+          <Monogram a={w.couple_one} b={w.couple_two} src={w.monogram_url} className="mx-auto h-20 w-20" light />
           <p className="mt-3 font-display text-2xl font-semibold text-primary-ink">Welcome to your cockpit</p>
           <p className="mt-1 text-sm text-primary-ink/75">Everything guests see is curated from here. Start with the itinerary - or upload your invite and we&apos;ll read it for you.</p>
           <button className="btn btn-sm btn-ghost-light mt-4" onClick={() => setWelcome(false)}>Let&apos;s begin</button>
@@ -60,7 +63,7 @@ function Home() {
       )}
 
       <div className="card-royal flex items-center gap-4 p-5">
-        <Monogram a={w.couple_one} b={w.couple_two} className="h-16 w-16 flex-none" />
+        <Monogram a={w.couple_one} b={w.couple_two} src={w.monogram_url} className="h-16 w-16 flex-none" />
         <div className="min-w-0">
           <p className="font-display text-2xl font-semibold text-primary">{w.couple_one} &amp; {w.couple_two}</p>
           <p className="text-sm text-ink-soft">{[weddingDates(w.starts_on, w.ends_on), w.city].filter(Boolean).join(" · ") || "Add your dates"}</p>
@@ -82,6 +85,28 @@ function Home() {
             <p className="mt-3 text-sm text-gold-light">Ask the main owner to choose a pack.</p>
           )}
         </div>
+      )}
+
+      {can(b.me, "setup") && (s?.functions ?? b.functions.length) === 0 && (
+        <section className="card-royal p-5">
+          <p className="kicker">First things first</p>
+          <h2 className="font-display text-2xl font-semibold text-primary">How would you like to set up?</h2>
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <Link href={`${base}/invite`} className="card flex flex-col items-center gap-2 p-4 text-center active:scale-[0.98]">
+              <IconCard className="h-9 w-9 text-primary" />
+              <span className="font-display text-lg font-semibold leading-tight text-ink">Upload the invitation</span>
+              <span className="text-xs text-ink-soft">Card, photo, PDF or video - we fill in the rest</span>
+            </Link>
+            <Link href={`${base}/plan`} className="card flex flex-col items-center gap-2 p-4 text-center active:scale-[0.98]">
+              <IconEdit className="h-9 w-9 text-primary" />
+              <span className="font-display text-lg font-semibold leading-tight text-ink">Fill it in myself</span>
+              <span className="text-xs text-ink-soft">Add functions, venues and menus by hand</span>
+            </Link>
+          </div>
+          <Link href={`${base}/touch`} className="mt-3 flex items-center justify-center gap-2 text-sm text-primary underline">
+            <IconHash className="h-4 w-4" /> Add your hashtag, a line of your own or designed initials
+          </Link>
+        </section>
       )}
 
       {w.status === "active" && weddingLink && <ShareCard link={weddingLink} compact />}

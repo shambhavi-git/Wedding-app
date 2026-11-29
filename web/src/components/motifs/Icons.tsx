@@ -61,6 +61,11 @@ export const IconStudy = I(<><path d="m2.5 9 9.5-4.5L21.5 9 12 13.5Z" /><path d=
 export const IconPet = I(<><circle cx="6.5" cy="10" r="1.8" /><circle cx="10" cy="6.5" r="1.8" /><circle cx="14" cy="6.5" r="1.8" /><circle cx="17.5" cy="10" r="1.8" /><path d="M12 11c-3 0-5.5 4-5.5 6 0 1.6 1.4 2.5 3 2 1-.3 1.6-.5 2.5-.5s1.5.2 2.5.5c1.6.5 3-.4 3-2 0-2-2.5-6-5.5-6Z" /></>);
 export const IconWhatsApp = I(<><path d="M4.5 19.5 5.6 16A8 8 0 1 1 8.4 18.6Z" /><path d="M9.2 8.6c-.3.9 0 2.4 1.5 3.9s3 1.8 3.9 1.5l.8-1.2-1.6-.9-.7.6c-.7-.2-1.6-1.1-1.8-1.8l.6-.7-.9-1.6Z" /></>);
 export const IconX = I(<path d="M6 6l12 12M18 6 6 18" />);
+export const IconChat = I(<><path d="M4.5 18.5V7A2.5 2.5 0 0 1 7 4.5h10A2.5 2.5 0 0 1 19.5 7v7a2.5 2.5 0 0 1-2.5 2.5H8.5Z" /><path d="M8.5 9h7M8.5 12.5h4.5" /></>);
+export const IconSend = I(<path d="M4.5 12 19.5 5l-4 14.5-3.6-5.9ZM11.9 13.6 19.5 5" />);
+export const IconMegaphone = I(<><path d="M4 10v4h3l7 4V6L7 10Z" /><path d="M17.5 9.5a3.5 3.5 0 0 1 0 5M7.5 14.5 9 19.5" /></>);
+export const IconLetter = I(<><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="m4 7 8 6 8-6" /><path d="M12 17.2c-.9-.6-2.2-1.5-2.2-2.6a1.1 1.1 0 0 1 2.2-.3 1.1 1.1 0 0 1 2.2.3c0 1.1-1.3 2-2.2 2.6Z" /></>);
+export const IconHash = I(<path d="M9.5 4 8 20M16 4l-1.5 16M4.5 9h15M4 15h15" />);
 export const IconInfo = I(<><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5.5M12 7.8v.2" /></>);
 export const IconMove = I(<path d="M4 12h16M15 7l5 5-5 5M9 7 4 12l5 5" />);
 export const IconRefresh = I(<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4" />);

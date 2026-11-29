@@ -26,7 +26,7 @@ export default function InviteReader() {
   const [progress, setProgress] = useState({ label: "", f: 0 });
   const [rows, setRows] = useState<Row[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
-  const [extra, setExtra] = useState<{ familyLine: string | null; city: string | null }>({ familyLine: null, city: null });
+  const [extra, setExtra] = useState<{ familyLine: string | null; city: string | null; hashtag: string }>({ familyLine: null, city: null, hashtag: "" });
 
   const allowed = b.wedding.status === "draft" || b.tools.includes("invite_ai");
   const editable = can(b.me, "setup");
@@ -43,7 +43,7 @@ export default function InviteReader() {
       const r = parseInvite(text, { yearHint: year });
       setRows(r.functions.map((f) => ({ ...f, include: true })));
       setWarnings(r.warnings);
-      setExtra({ familyLine: r.familyLine, city: r.city });
+      setExtra({ familyLine: r.familyLine, city: r.city, hashtag: b.wedding.hashtag ?? r.hashtag ?? "" });
       setPhase("review");
     } catch (e) {
       console.error(e);
@@ -85,6 +85,7 @@ export default function InviteReader() {
       const patch: Record<string, string> = {};
       if (!b.wedding.family_line && extra.familyLine) patch.familyLine = extra.familyLine;
       if (!b.wedding.city && extra.city) patch.city = extra.city;
+      if (extra.hashtag.trim() && extra.hashtag.trim() !== b.wedding.hashtag) patch.hashtag = extra.hashtag.trim();
       if (Object.keys(patch).length) await api(`/api/w/${b.wedding.id}`, { method: "PATCH", body: patch }).catch(() => {});
       await b.refresh();
       toast(`${chosen.length} function${chosen.length > 1 ? "s" : ""} added to your itinerary`);
@@ -162,6 +163,13 @@ export default function InviteReader() {
             {warnings.map((w) => (
               <p key={w} className="mb-2 flex gap-2 rounded-2xl bg-gold-pale/60 px-4 py-3 text-sm ring-1 ring-line"><IconInfo className="h-4 w-4 flex-none text-gold-deep" />{w}</p>
             ))}
+            <div className="card mb-3 p-4">
+              <Mini label="Your hashtag">
+                <input className="input !min-h-[44px] !text-base" value={extra.hashtag} placeholder="#AshaKiVikram - optional" autoCapitalize="off"
+                  onChange={(e) => setExtra({ ...extra, hashtag: e.target.value.replace(/\s+/g, "") })} />
+              </Mini>
+              <p className="mt-2 text-xs text-ink-soft">{extra.hashtag ? "Found on your card - check it." : "None found."} Designed initials and a line of your own go in <Link href={`${base}/touch`} className="text-primary underline">Your wedding&apos;s touch</Link>.</p>
+            </div>
             <div className="space-y-3">
               {rows.map((r, i) => (
                 <div key={i} className={`card p-4 ${r.include ? "" : "opacity-55"} ${r.confidence === "low" ? "ring-2 ring-gold" : ""}`}>

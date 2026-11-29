@@ -35,6 +35,15 @@ function describe(r: Row, names: Map<string, string>): string {
     case "shagun.upi": return `changed the shagun UPI ID${t.old ? ` from ${t.old}` : ""} to ${t.new}`;
     case "order.paid": return `payment confirmed - ${packById(String(t.pack_id))?.name ?? ""} pack`;
     case "parse.confirm": return "saved the itinerary from the invite";
+    case "member.admin_invited": return `invited ${who(t.user_id)} to be an admin`;
+    case "member.admin_accepted": return "confirmed their email and became an admin";
+    case "media.removal_requested": return "asked for a photo to be removed";
+    case "media.removed": return "photo removed by the Jharokha team";
+    case "chat.group_created": return `made the chat group "${String(t.name ?? "")}"`;
+    case "chat.posting": return t.posting === "everyone" ? "let everyone post in Announcements" : "made Announcements admin-only";
+    case "chat.message_removed": return "removed a chat message";
+    case "test.reset": return "reset the test payments (back to unpaid)";
+    case "gallery.closed": return "gallery closed at the end of the pack's time";
     default: return r.action;
   }
 }
