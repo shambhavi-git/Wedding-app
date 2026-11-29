@@ -1,0 +1,242 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------
+   Theme tokens. Every colour in the app comes from these variables.
+   A wedding picks a theme via <html data-theme="...">.
+   ------------------------------------------------------------------ */
+
+:root,
+[data-theme="rajputana"] {
+  --bg: #f6ecdc;          /* ivory parchment */
+  --bg-deep: #4a0d17;     /* backdrop behind the phone frame on laptops */
+  --surface: #fff8ec;
+  --ink: #3a0c12;         /* body text, deep maroon-brown */
+  --ink-soft: #6e4a40;
+  --primary: #7a1325;     /* maroon */
+  --primary-ink: #fcebd0; /* text on maroon */
+  --gold: #a67a2e;        /* antique gold for lines and ornaments */
+  --gold-light: #e3c07a;
+  --accent: #1f5e4a;      /* emerald */
+  --petal: #b3263e;
+  --line: color-mix(in oklab, var(--gold) 45%, transparent);
+}
+
+[data-theme="mehendi"] {
+  --bg: #f4f1e6;
+  --bg-deep: #3e5236;
+  --surface: #fffdf7;
+  --ink: #2c3628;
+  --ink-soft: #5f6a55;
+  --primary: #4f6e42;     /* deep sage */
+  --primary-ink: #fffdf7;
+  --gold: #a8843f;
+  --gold-light: #e8d3a2;
+  --accent: #c9776b;      /* blush rose */
+  --petal: #e8a598;
+  --line: color-mix(in oklab, var(--gold) 45%, transparent);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-deep: var(--bg-deep);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-gold: var(--gold);
+  --color-gold-light: var(--gold-light);
+  --color-accent: var(--accent);
+  --color-line: var(--line);
+
+  --font-display: var(--font-cormorant), var(--font-tiro), serif;
+  --font-royal: var(--font-cinzel), serif;
+  --font-body: var(--font-lora), var(--font-tiro), Georgia, serif;
+  --font-script: var(--font-vibes), cursive;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 17px;          /* larger base size for elderly guests */
+  line-height: 1.55;
+}
+
+/* Subtle paper texture: two soft radial washes, no image download. */
+.paper {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(120% 60% at 50% 0%, color-mix(in oklab, var(--gold-light) 28%, transparent), transparent 70%),
+    radial-gradient(90% 50% at 50% 100%, color-mix(in oklab, var(--petal) 8%, transparent), transparent 70%);
+}
+
+/* ------------------------------------------------------------------
+   Mobile-only shell. On phones the app fills the screen.
+   On wider screens the same app sits inside a phone-sized frame.
+   ------------------------------------------------------------------ */
+
+.app-stage {
+  min-height: 100dvh;
+}
+
+.app-frame {
+  position: relative;
+  min-height: 100dvh;
+  width: 100%;
+  overflow-x: hidden;
+}
+
+.desktop-only {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .app-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 56px;
+    padding: 24px;
+    background-color: var(--bg-deep);
+    background-image:
+      radial-gradient(60% 60% at 50% 50%, color-mix(in oklab, var(--gold) 22%, transparent), transparent 70%);
+  }
+
+  .app-frame {
+    width: 400px;
+    height: min(860px, calc(100dvh - 48px));
+    min-height: 0;
+    border-radius: 44px;
+    overflow: hidden;
+    box-shadow:
+      0 0 0 10px #140406,
+      0 0 0 11px color-mix(in oklab, var(--gold) 70%, transparent),
+      0 40px 80px -20px rgb(0 0 0 / 0.6);
+    /* The frame does not scroll; it only pins position:fixed overlays to itself. */
+    transform: translateZ(0);
+  }
+
+  /* Scrolling happens one level in, so fixed overlays stay put. */
+  .app-scroll {
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: none;
+    overscroll-behavior: contain;
+  }
+
+  .app-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .desktop-only {
+    display: flex;
+  }
+}
+
+/* Hide the QR panel on screens that are wide but too short/narrow for both. */
+@media (min-width: 640px) and (max-width: 899px) {
+  .desktop-only {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Motion. Slow and graceful. Disabled when the phone asks for less motion.
+   ------------------------------------------------------------------ */
+
+@keyframes door-left {
+  to { transform: perspective(1200px) rotateY(-105deg); }
+}
+@keyframes door-right {
+  to { transform: perspective(1200px) rotateY(105deg); }
+}
+@keyframes fade-out {
+  to { opacity: 0; visibility: hidden; }
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes draw-line {
+  from { stroke-dashoffset: var(--len, 600); }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes petal-fall {
+  0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 0; }
+  10% { opacity: 0.9; }
+  100% { transform: translate3d(var(--drift, 30px), 110vh, 0) rotate(var(--spin, 300deg)); opacity: 0; }
+}
+@keyframes slow-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes shimmer {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+.door-left {
+  transform-origin: left center;
+  animation: door-left 1.8s cubic-bezier(0.65, 0, 0.35, 1) 0.9s forwards;
+}
+.door-right {
+  transform-origin: right center;
+  animation: door-right 1.8s cubic-bezier(0.65, 0, 0.35, 1) 0.9s forwards;
+}
+.intro-overlay {
+  animation: fade-out 0.6s ease 2.6s forwards;
+}
+.rise-in {
+  opacity: 0;
+  animation: rise-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.draw-line {
+  stroke-dasharray: var(--len, 600);
+  stroke-dashoffset: var(--len, 600);
+  animation: draw-line 2.4s ease forwards;
+}
+.petal {
+  position: absolute;
+  top: 0;
+  animation: petal-fall linear forwards;
+  will-change: transform, opacity;
+}
+.slow-spin {
+  animation: slow-spin 120s linear infinite;
+}
+.shimmer {
+  animation: shimmer 4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .door-left,
+  .door-right,
+  .rise-in,
+  .draw-line,
+  .slow-spin,
+  .shimmer {
+    animation: none !important;
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+  .petal {
+    display: none;
+  }
+  .intro-overlay {
+    animation: fade-out 0.01s linear 0s forwards;
+  }
+}
+
+/* Visible focus ring for keyboard and switch-access users. */
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
