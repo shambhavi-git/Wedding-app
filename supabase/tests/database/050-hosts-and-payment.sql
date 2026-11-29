@@ -132,5 +132,24 @@ select throws_ok(format('select public.confirm_parse_job(%L, %L)', tests.w('a'),
   (select id from public.parse_jobs where wedding_id = tests.w('a') limit 1)),
   '42501', 'not_host', 'a guest cannot confirm a parse');
 
+-- Function allowance (Rasm: 3)
+reset role;
+update public.weddings set function_cap = 4 where id = tests.w('a');   -- 3 functions exist already
+select tests.login('a_cohost');
+select lives_ok(format($q$insert into public.functions (wedding_id, name) values (%L, 'Reception')$q$, tests.w('a')),
+  'the last function within the allowance can be added');
+select throws_ok(format($q$insert into public.functions (wedding_id, name) values (%L, 'After party')$q$, tests.w('a')),
+  '53400', 'function_limit_reached', 'one more is refused once the allowance is used');
+select tests.login('a_owner');
+select throws_ok(format('update public.weddings set function_cap = null where id = %L', tests.w('a')), '42501', null,
+  'an owner cannot lift the function allowance from the app');
+reset role;
+set local role service_role;
+update public.weddings set function_cap = null where id = tests.w('a');
+reset role;
+select tests.login('a_cohost');
+select lives_ok(format($q$insert into public.functions (wedding_id, name) values (%L, 'After party')$q$, tests.w('a')),
+  'with an unlimited pack, functions can always be added');
+
 select * from finish();
 rollback;

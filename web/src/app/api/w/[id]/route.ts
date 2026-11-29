@@ -19,7 +19,7 @@ export const GET = handle<{ id: string }>(async (_req, { id }) => {
     if (!me) throw new HttpError(404, "not_member");
     const [wedding] = await tx.query(
       `select id, title, couple_one, couple_two, city, starts_on::text, ends_on::text, status, pack_id,
-              guest_cap, photo_cap, welcome_note, family_line,
+              guest_cap, photo_cap, function_cap, welcome_note, family_line,
               (select count(*)::int from public.media md
                 where md.wedding_id = weddings.id and md.status not in ('deleted', 'rejected')) as photos_used
        from public.weddings where id = $1`,

@@ -10,6 +10,7 @@ import { can } from "@/lib/client/types";
 import { relative } from "@/lib/client/format";
 import { DownloadAll, Lightbox, PhotoGrid, usePhotos } from "@/components/app/Gallery";
 import { CameraSheet } from "@/components/app/CameraSheet";
+import { UpsellCard } from "@/components/app/Upsell";
 import { Empty, Spinner, useToast } from "@/components/ui/kit";
 import { IconCamera, IconCheck, IconEyeOff, IconFlag, IconGallery, IconTrash } from "@/components/motifs/Icons";
 
@@ -58,6 +59,7 @@ function Photos() {
         </div>
         <button className="btn btn-sm btn-primary" onClick={() => setCamera(true)}><IconCamera className="h-4 w-4" /> Add</button>
       </div>
+      <div className="mx-4 mt-3 empty:hidden"><UpsellCard /></div>
       {b.wedding.photo_cap !== null && (
         <div className="mx-4 mt-3 rounded-2xl bg-surface p-3 ring-1 ring-line-soft">
           <div className="flex items-center justify-between text-sm">

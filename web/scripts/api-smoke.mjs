@@ -92,6 +92,13 @@ check("add menu", r.status === 200, r.json);
 r = await owner("PATCH", `/api/w/${W}`, { welcomeNote: "Welcome to our wedding!", familyLine: "Sharma & Rathore families" });
 check("edit wedding details", r.status === 200, r.json);
 
+// Rasm covers 3 functions: buying it with 4 is refused; Utsav is fine.
+const extraFns = [];
+for (const n of ["Haldi", "Mehendi", "Reception"]) extraFns.push((await owner("POST", `/api/w/${W}/functions`, { name: n })).json.id);
+r = await owner("GET", `/api/w/${W}/checkout?pack=shagun`);
+check("Rasm refused for a wedding with 4 functions", r.status === 409 && r.json.error === "too_many_functions_for_pack", r.json);
+for (const id of extraFns) await owner("DELETE", `/api/w/${W}/functions/${id}`);
+
 // Pay (simulated in local mode)
 r = await owner("GET", `/api/w/${W}/checkout?pack=utsav&extra=1`);
 check("quote: Utsav + 100 guests", r.json.amountPaise === 1499900 + 149900 && r.json.kind === "purchase", r.json);

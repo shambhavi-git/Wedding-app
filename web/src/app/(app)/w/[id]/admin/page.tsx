@@ -9,6 +9,7 @@ import { can } from "@/lib/client/types";
 import { packById } from "@/lib/packs";
 import { plural, weddingDates } from "@/lib/client/format";
 import { ShareCard, type JoinLink } from "@/components/app/ShareCard";
+import { UpsellCard } from "@/components/app/Upsell";
 import { Diya, Monogram, PetalBurst } from "@/components/ui/kit";
 import { IconCalendar, IconCard, IconCheck, IconChevronRight, IconCrown, IconGallery, IconGift, IconLock, IconMenu, IconPin, IconUsers, IconEdit } from "@/components/motifs/Icons";
 
@@ -84,6 +85,8 @@ function Home() {
       )}
 
       {w.status === "active" && weddingLink && <ShareCard link={weddingLink} compact />}
+
+      <UpsellCard />
 
       <section className="card overflow-hidden">
         <div className="flex items-center justify-between px-5 pt-4">

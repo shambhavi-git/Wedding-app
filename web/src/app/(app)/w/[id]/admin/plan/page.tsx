@@ -19,6 +19,8 @@ export default function Plan() {
   const toast = useToast();
   const base = `/w/${b.wedding.id}/admin`;
   const editable = can(b.me, "setup");
+  const fnCap = b.wedding.function_cap;
+  const atCap = fnCap !== null && b.functions.length >= fnCap;
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [date, setDate] = useState(b.wedding.starts_on ?? "");
@@ -56,8 +58,17 @@ export default function Plan() {
             <p className="kicker">Itinerary</p>
             <h1 className="title text-[32px]">Functions</h1>
           </div>
-          {editable && <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}><IconPlus className="h-4 w-4" /> Add</button>}
+          {editable && <button className="btn btn-sm btn-primary" disabled={atCap} onClick={() => setAdding(true)}><IconPlus className="h-4 w-4" /> Add</button>}
         </div>
+        {fnCap !== null && (
+          <div className={`mb-4 flex items-center gap-3 rounded-2xl p-4 ring-1 ${atCap ? "bg-gold-pale/70 ring-gold" : "bg-surface ring-line-soft"}`}>
+            <span className="flex-1 text-[15px] text-ink">
+              {b.functions.length} of {fnCap} functions in your Rasm pack.
+              {atCap && " Haldi, mehendi, sangeet, wedding, reception - Utsav covers every one."}
+            </span>
+            {can(b.me, "billing") && <Link href={`${base}/billing?pack=utsav`} className="btn btn-sm btn-gold flex-none">Get Utsav</Link>}
+          </div>
+        )}
         {editable && (
           <Link href={`${base}/invite`} className="card-dark mb-4 flex items-center gap-3 p-4">
             <IconCard className="h-7 w-7 text-gold-light" />

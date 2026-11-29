@@ -16,6 +16,7 @@ export function PackPicker({
   setExtraGuests,
   extraPhotos,
   setExtraPhotos,
+  functionCount = 0,
 }: {
   selected: PackId;
   onSelect: (id: PackId) => void;
@@ -24,6 +25,7 @@ export function PackPicker({
   setExtraGuests: (n: number) => void;
   extraPhotos: number;
   setExtraPhotos: (n: number) => void;
+  functionCount?: number;
 }) {
   const cur = packById(current ?? null);
   const sel = packById(selected)!;
@@ -32,7 +34,8 @@ export function PackPicker({
       <div className="space-y-3" role="radiogroup" aria-label="Pack">
         {PACKS.map((p) => {
           const on = selected === p.id;
-          const lower = Boolean(cur) && packRank(p.id) < packRank(cur!.id);
+          const tooSmall = p.functions !== null && functionCount > p.functions;
+          const lower = (Boolean(cur) && packRank(p.id) < packRank(cur!.id)) || tooSmall;
           const isCurrent = cur?.id === p.id;
           const pay = cur && !isCurrent && !lower ? p.pricePaise - cur.pricePaise : p.pricePaise;
           return (
@@ -56,7 +59,9 @@ export function PackPicker({
                       <span className={`rounded-full px-2 py-0.5 font-royal text-[9px] tracking-[0.2em] ${on ? "bg-gold-light/15 text-gold-light" : "bg-gold-pale text-gold-deep"}`}>MOST LOVED</span>
                     )}
                   </div>
-                  <p className={`mt-1 text-sm ${on ? "text-primary-ink/75" : "text-ink-soft"}`}>{p.tagline}</p>
+                  <p className={`mt-1 text-sm ${on ? "text-primary-ink/75" : "text-ink-soft"}`}>
+                    {tooSmall ? `Covers ${p.functions} functions - you have ${functionCount}` : p.tagline}
+                  </p>
                 </div>
                 <div className="flex-none text-right">
                   {!cur && <p className={`text-[10px] font-semibold uppercase tracking-wider ${on ? "text-gold-light" : "text-gold-deep"}`}>Launch offer</p>}

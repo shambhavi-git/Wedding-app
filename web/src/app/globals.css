@@ -429,3 +429,7 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.5; }
   60% { transform: translateY(2.5px) rotate(1deg); }
 }
 .namaste-bow { transform-origin: 32px 50px; animation: namaste-bow 3.2s ease-in-out infinite; }
+
+/* iPhone install helper: an arrow bouncing toward Safari's Share button. */
+@keyframes arrow-bounce { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, 14px); } }
+.install-arrow { animation: arrow-bounce 1.1s ease-in-out infinite; filter: drop-shadow(0 0 12px rgb(227 192 122 / 0.7)); }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useInstall } from "@/lib/client/install";
+import { useState } from "react";
 import { Sheet, useToast } from "@/components/ui/kit";
 import { IconPlus, IconShare, IconCheck } from "@/components/motifs/Icons";
 
@@ -12,6 +13,20 @@ import { IconPlus, IconShare, IconCheck } from "@/components/motifs/Icons";
 export function InstallGuide({ open, onClose, couple }: { open: boolean; onClose: () => void; couple: string }) {
   const { mode, install } = useInstall();
   const toast = useToast();
+  const [pointer, setPointer] = useState(false);
+  if (pointer)
+    return (
+      <button className="fixed inset-0 z-[80] block w-full bg-bg-deeper/80 text-left backdrop-blur-[1px]" onClick={() => { setPointer(false); onClose(); }} aria-label="Close">
+        <div className="absolute inset-x-6 bottom-36 text-center text-primary-ink">
+          <p className="font-display text-3xl font-semibold text-gold-light">Tap Share below</p>
+          <p className="mt-2 text-lg">then choose <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</p>
+          <p className="mt-4 text-sm text-primary-ink/70">Tap anywhere when you&apos;re done</p>
+        </div>
+        <svg viewBox="0 0 40 80" className="install-arrow absolute bottom-6 left-1/2 h-24 w-12 -translate-x-1/2 text-gold-light" aria-hidden="true">
+          <path d="M20 4v62M6 52l14 16 14-16" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+    );
   return (
     <Sheet open={open} onClose={onClose} title="Keep it on your home screen">
       <p className="-mt-2 mb-5 text-ink-soft">
@@ -34,11 +49,14 @@ export function InstallGuide({ open, onClose, couple }: { open: boolean; onClose
         </button>
       )}
       {mode === "ios" && (
-        <ol className="space-y-3">
-          <Step n={1}>Tap the <IconShare className="mx-1 inline h-5 w-5 align-[-4px] text-primary" /> <strong>Share</strong> button at the bottom of Safari.</Step>
-          <Step n={2}>Scroll and tap <strong>Add to Home Screen</strong>.</Step>
-          <Step n={3}>Tap <strong>Add</strong>. The wedding now lives on your home screen.</Step>
-        </ol>
+        <>
+          <ol className="space-y-3">
+            <Step n={1}>Tap the <IconShare className="mx-1 inline h-5 w-5 align-[-4px] text-primary" /> <strong>Share</strong> button at the bottom of Safari.</Step>
+            <Step n={2}>Scroll and tap <strong>Add to Home Screen</strong>.</Step>
+            <Step n={3}>Tap <strong>Add</strong>. The wedding now lives on your home screen.</Step>
+          </ol>
+          <button className="btn btn-primary btn-block mt-4" onClick={() => setPointer(true)}>Show me where</button>
+        </>
       )}
       {mode === "inapp" && (
         <ol className="space-y-3">

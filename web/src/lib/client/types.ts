@@ -14,6 +14,7 @@ export type Wedding = {
   guest_cap: number;
   photo_cap: number | null;
   photos_used: number;
+  function_cap: number | null;
   welcome_note: string | null;
   family_line: string | null;
 };

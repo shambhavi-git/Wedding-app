@@ -95,6 +95,7 @@ function Billing() {
           setExtraGuests={setExtra}
           extraPhotos={photos}
           setExtraPhotos={setPhotos}
+          functionCount={b.functions.length}
         />
 
         <button className="btn btn-gold btn-block text-[17px]" disabled={!allowed || busy || total <= 0} onClick={() => void pay()}>

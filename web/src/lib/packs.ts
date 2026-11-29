@@ -19,6 +19,8 @@ export type Pack = {
   guests: number;
   /** null = unlimited */
   photos: number | null;
+  /** functions (haldi, sangeet...) the pack covers; null = unlimited */
+  functions: number | null;
   highlights: string[];
   featured?: boolean;
 };
@@ -32,8 +34,9 @@ export const PACKS: Pack[] = [
     listPricePaise: 1699900,
     guests: 150,
     photos: 200,
+    functions: 3,
     highlights: [
-      "Up to 150 guests",
+      "Up to 150 guests and 3 functions",
       "In-app camera - photos go straight to the gallery",
       "Live gallery for every function, up to 200 photos",
       "Itinerary, venues with maps, menu cards",
@@ -48,9 +51,10 @@ export const PACKS: Pack[] = [
     listPricePaise: 2499900,
     guests: 400,
     photos: 500,
+    functions: null,
     featured: true,
     highlights: [
-      "Up to 400 guests, up to 500 photos",
+      "Up to 400 guests, 500 photos, every function",
       "Everything in Rasm",
       "Our story - your couple photos, beautifully animated",
       "Shagun by UPI with a wishlist of your dreams",
@@ -66,8 +70,9 @@ export const PACKS: Pack[] = [
     listPricePaise: 3000000,
     guests: 800,
     photos: null,
+    functions: null,
     highlights: [
-      "Up to 800 guests, unlimited photos",
+      "Up to 800 guests, unlimited photos, every function",
       "Everything in Utsav",
       "Chat - an admins group, announcements to everyone, family groups",
       "Your photographer uploads straight into the galleries",
