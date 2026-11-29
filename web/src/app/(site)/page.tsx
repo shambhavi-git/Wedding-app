@@ -134,7 +134,7 @@ export default function Landing() {
               <h3 className={`font-display text-4xl font-semibold ${p.featured ? "text-gold-light" : "text-primary"}`}>{p.name}</h3>
               <p className={p.featured ? "text-primary-ink/75" : "text-ink-soft"}>{p.tagline}</p>
               <div className={`mt-6 flex gap-6 border-y py-4 ${p.featured ? "border-gold-light/25" : "border-line-soft"}`}>
-                <div><p className={`font-display text-3xl font-semibold ${p.featured ? "foil" : "text-ink"}`}>{p.guests}</p><p className={`text-xs uppercase tracking-wider ${p.featured ? "text-primary-ink/60" : "text-ink-soft"}`}>guests</p></div>
+                <div><p className={`font-display text-3xl font-semibold ${p.featured ? "foil" : "text-ink"}`}>{p.guests === null ? "Unlimited" : p.guests}</p><p className={`text-xs uppercase tracking-wider ${p.featured ? "text-primary-ink/60" : "text-ink-soft"}`}>guests</p></div>
                 <div><p className={`font-display text-3xl font-semibold ${p.featured ? "foil" : "text-ink"}`}>{p.photos === null ? "Unlimited" : p.photos}</p><p className={`text-xs uppercase tracking-wider ${p.featured ? "text-primary-ink/60" : "text-ink-soft"}`}>photos</p></div>
               </div>
               <ul className="mt-6 flex-1 space-y-2.5">

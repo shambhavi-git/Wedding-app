@@ -21,17 +21,17 @@ begin
   -- weddings, venues, functions, menus, guest_groups, function_groups, join_links,
   -- memberships, membership_groups, function_access, media, media_reports,
   -- orders, audit_log, parse_jobs, wedding_features, shagun_settings,
-  -- shagun_goals, shagun_notes  (cohost2 = admin without the shagun permission)
+  -- shagun_goals, shagun_notes, removal_requests  (cohost2 = admin without the shagun permission)
   for r in
     select * from (values
-      ('owner',     array[1, 2, 3, 3, 1, 1, 3, 8, 1, 1, 5, 1, 1, 1, 1, 1, 1, 2, 2]),
-      ('cohost',    array[1, 2, 3, 3, 1, 1, 3, 8, 1, 1, 5, 1, 1, 1, 1, 1, 1, 2, 2]),
-      ('cohost2',   array[1, 2, 3, 3, 1, 1, 3, 8, 1, 1, 5, 1, 1, 1, 1, 1, 1, 2, 0]),
-      ('photog',    array[1, 2, 3, 3, 0, 0, 0, 1, 0, 0, 3, 0, 0, 0, 0, 0, 1, 2, 0]),
-      ('guest_grp', array[1, 1, 2, 2, 0, 0, 0, 1, 0, 0, 3, 1, 0, 0, 0, 0, 1, 2, 1]),
-      ('guest',     array[1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0, 0, 1, 2, 1]),
-      ('fnguest',   array[1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 2, 0]),
-      ('removed',   array[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+      ('owner',     array[1, 2, 3, 3, 1, 1, 3, 8, 1, 1, 5, 1, 1, 1, 1, 1, 1, 2, 2, 1]),
+      ('cohost',    array[1, 2, 3, 3, 1, 1, 3, 8, 1, 1, 5, 1, 1, 1, 1, 1, 1, 2, 2, 1]),
+      ('cohost2',   array[1, 2, 3, 3, 1, 1, 3, 8, 1, 1, 5, 1, 1, 1, 1, 1, 1, 2, 0, 1]),
+      ('photog',    array[1, 2, 3, 3, 0, 0, 0, 1, 0, 0, 3, 0, 0, 0, 0, 0, 1, 2, 0, 0]),
+      ('guest_grp', array[1, 1, 2, 2, 0, 0, 0, 1, 0, 0, 3, 1, 0, 0, 0, 0, 1, 2, 1, 0]),
+      ('guest',     array[1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0, 0, 1, 2, 1, 0]),
+      ('fnguest',   array[1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 2, 0, 0]),
+      ('removed',   array[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
     ) as t(role, expected)
   loop
     if array_length(r.expected, 1) <> array_length(tbls, 1) then

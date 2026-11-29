@@ -37,11 +37,11 @@ function Photos() {
   const mod = can(b.me, "photos");
   const current = b.functions.find((f) => f.id === fn);
 
-  async function resolve(r: Report, action?: "hide" | "delete") {
+  async function resolve(r: Report, action?: "hide" | "request_removal") {
     try {
       if (action) await api(`/api/w/${b.wedding.id}/media/${r.media_id}`, { body: { action } });
       await api(`/api/w/${b.wedding.id}/reports`, { body: { reportId: r.id } });
-      toast(action === "delete" ? "Photo deleted" : action === "hide" ? "Photo hidden" : "Report dismissed");
+      toast(action === "request_removal" ? "Hidden - we'll remove it shortly" : action === "hide" ? "Photo hidden" : "Report dismissed");
       await reports.reload();
       await photos.reload();
     } catch (e) {
@@ -92,7 +92,7 @@ function Photos() {
                   {mod ? (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {!r.hidden && <button className="btn btn-sm btn-ghost !min-h-[34px]" onClick={() => void resolve(r, "hide")}><IconEyeOff className="h-4 w-4" /> Hide</button>}
-                      <button className="btn btn-sm btn-ghost !min-h-[34px] !text-danger" onClick={() => void resolve(r, "delete")}><IconTrash className="h-4 w-4" /> Delete</button>
+                      <button className="btn btn-sm btn-ghost !min-h-[34px] !text-danger" onClick={() => void resolve(r, "request_removal")}><IconTrash className="h-4 w-4" /> Ask us to remove</button>
                       <button className="btn btn-sm btn-ghost !min-h-[34px]" onClick={() => void resolve(r)}>Keep</button>
                     </div>
                   ) : <p className="mt-2 text-xs text-ink-soft">The main owner can give you photo controls.</p>}

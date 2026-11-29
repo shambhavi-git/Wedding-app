@@ -87,7 +87,7 @@ returns text[] language sql immutable as $$
     'weddings', 'venues', 'functions', 'menus', 'guest_groups', 'function_groups',
     'join_links', 'memberships', 'membership_groups', 'function_access', 'media',
     'media_reports', 'orders', 'audit_log', 'parse_jobs', 'wedding_features',
-    'shagun_settings', 'shagun_goals', 'shagun_notes'
+    'shagun_settings', 'shagun_goals', 'shagun_notes', 'removal_requests'
   ]
 $$;
 
@@ -203,6 +203,8 @@ begin
     insert into public.shagun_goals (wedding_id, id, title, icon, target_paise, sort) values
       (wid, tests.id('goal', w || '_honeymoon'), 'Honeymoon in Kyoto', 'travel', 30000000, 1),
       (wid, tests.id('goal', w || '_home'), 'Our first home', 'home', null, 2);
+    insert into public.removal_requests (wedding_id, media_id, requested_by, reason)
+    values (wid, tests.m(w, 'hidden'), tests.u(w || '_owner'), 'test request');
     insert into public.shagun_notes (wedding_id, goal_id, giver_id, giver_name, amount_paise, message) values
       (wid, tests.id('goal', w || '_honeymoon'), tests.u(w || '_guest'), '', 510100, 'Have a lovely trip'),
       (wid, null, tests.u(w || '_guest_grp'), '', null, 'Blessings');

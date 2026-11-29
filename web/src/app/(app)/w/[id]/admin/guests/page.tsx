@@ -59,7 +59,7 @@ export default function Guests() {
       </div>
       <div className="card mt-4 flex items-center justify-between p-4">
         <div>
-          <p className="font-display text-3xl font-semibold text-primary">{guests.filter((g) => g.role === "guest").length}<span className="text-lg text-ink-soft"> / {b.wedding.guest_cap || "–"}</span></p>
+          <p className="font-display text-3xl font-semibold text-primary">{guests.filter((g) => g.role === "guest").length}<span className="text-lg text-ink-soft"> / {b.wedding.guest_cap === null ? "no limit" : b.wedding.guest_cap || "–"}</span></p>
           <p className="text-sm text-ink-soft">guests joined · only admins can see this list</p>
         </div>
         <IconUsers className="h-8 w-8 text-gold" />

@@ -21,7 +21,6 @@ export default function Share() {
   const [windowFor, setWindowFor] = useState<JoinLink | null>(null);
   const links = data?.links.filter((l) => l.role === "guest") ?? [];
   const main = links.find((l) => !l.function_id);
-  const privateFns = b.functions.filter((f) => f.visibility === "link_only");
 
   async function reset(l: JoinLink) {
     if (!(await confirm({ title: "Reset this link?", body: "The old link and QR stop working for new guests. Everyone who already joined stays in. You'll need to share the new link.", action: "Reset link", danger: true }))) return;
@@ -29,16 +28,6 @@ export default function Share() {
       await api(`/api/w/${b.wedding.id}/links/${l.id}`, { body: { action: "reset" } });
       toast("New link created");
       await reload();
-    } catch (e) {
-      toast(friendly(e), "error");
-    }
-  }
-
-  async function createFor(fid: string) {
-    try {
-      await api(`/api/w/${b.wedding.id}/links`, { body: { functionId: fid } });
-      await reload();
-      toast("Private link created");
     } catch (e) {
       toast(friendly(e), "error");
     }
@@ -60,7 +49,7 @@ export default function Share() {
           <>
             <ShareCard link={main} />
             <div className="grid grid-cols-2 gap-2">
-              <button className="btn btn-ghost" onClick={() => void downloadQrCard(b.wedding.couple_one ?? "", b.wedding.couple_two ?? "", `${origin}/j/${main.token}`)}><IconDownload className="h-4 w-4" /> QR for the venue</button>
+              <button className="btn btn-ghost" onClick={() => void downloadQrCard(b.wedding.couple_one ?? "", b.wedding.couple_two ?? "", `${origin}/j/${main.token}`)}><IconDownload className="h-4 w-4" /> Table card with QR</button>
               {manage && <button className="btn btn-ghost" onClick={() => setWindowFor(main)}><IconCalendar className="h-4 w-4" /> When it works</button>}
             </div>
             {manage && <button className="flex w-full items-center justify-center gap-2 py-2 text-sm text-danger" onClick={() => void reset(main)}><IconRefresh className="h-4 w-4" /> Reset link (if it was shared too widely)</button>}
@@ -69,30 +58,6 @@ export default function Share() {
           manage && <button className="btn btn-primary btn-block" onClick={async () => { await api(`/api/w/${b.wedding.id}/links`, { body: {} }); await reload(); }}>Create the wedding link</button>
         )}
 
-        <section className="pt-2">
-          <h2 className="title text-[24px]">Private functions</h2>
-          <p className="mt-1 text-[15px] text-ink-soft">For a function only some guests should see - like a family-only haldi. Mark it Private in the Plan, then share its own link with just those guests.</p>
-          {!privateFns.length ? (
-            <p className="card mt-3 px-4 py-4 text-sm text-ink-soft"><IconLock className="mr-1 inline h-4 w-4 text-gold" /> No private functions. Open a function in the Plan and choose &quot;Private&quot;.</p>
-          ) : (
-            <div className="mt-3 space-y-3">
-              {privateFns.map((f) => {
-                const l = links.find((x) => x.function_id === f.id);
-                return l ? (
-                  <div key={f.id}>
-                    <ShareCard link={l} compact />
-                    {manage && <button className="mt-1 w-full py-1 text-center text-xs text-danger" onClick={() => void reset(l)}>Reset {f.name} link</button>}
-                  </div>
-                ) : (
-                  <div key={f.id} className="card flex items-center justify-between p-4">
-                    <span className="font-display text-xl text-ink">{f.name}</span>
-                    {manage && <button className="btn btn-sm btn-primary" onClick={() => void createFor(f.id)}>Create link</button>}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
       </div>
       <WindowSheet link={windowFor} onClose={() => setWindowFor(null)} onSaved={() => void reload()} />
       {node}
@@ -174,8 +139,19 @@ async function downloadQrCard(a: string, b: string, url: string) {
   g.fillText("Itinerary · menus · live photo gallery", W / 2, 1360);
   g.font = "34px Lora, serif";
   g.fillText("Open your phone camera and point it at the code", W / 2, 1430);
+  // Share to WhatsApp / a print shop from the phone; download elsewhere.
+  const blob: Blob | null = await new Promise((r) => c.toBlob(r, "image/png"));
+  const file = blob ? new File([blob], `${a} & ${b} - table card.png`, { type: "image/png" }) : null;
+  if (file && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: `${a} & ${b} - table card` });
+      return;
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return;
+    }
+  }
   const link = document.createElement("a");
-  link.download = `${a} & ${b} - QR.png`;
+  link.download = `${a} & ${b} - table card.png`;
   link.href = c.toDataURL("image/png");
   link.click();
 }

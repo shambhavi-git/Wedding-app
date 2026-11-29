@@ -244,13 +244,11 @@ export function Lightbox({
           }
         }} />}
         {mod && <Action icon={IconMove} label="Move" onClick={() => setMoveOpen(true)} />}
-        {(p.mine || mod) && <Action icon={IconTrash} label="Delete" disabled={busy} onClick={async () => {
-          if (await confirm({ title: "Delete this photo?", body: "It will be removed for everyone.", action: "Delete", danger: true })) {
-            if (await act("delete")) {
-              onRemoved(p.id);
-              toast("Deleted");
-              if (photos.length <= 1) onClose();
-              else onIndex(Math.min(index, photos.length - 2));
+        {mod && <Action icon={IconTrash} label="Remove" disabled={busy} onClick={async () => {
+          if (await confirm({ title: "Ask us to remove this photo?", body: "It's hidden from guests straight away. Our team removes it for good, usually within 24 hours. It still counts toward your photo space.", action: "Ask to remove" })) {
+            if (await act("request_removal")) {
+              onPatched(p.id, { hidden: true });
+              toast("Hidden from guests. We'll remove it shortly.");
             }
           }
         }} />}
@@ -285,49 +283,72 @@ function Action({ icon: Icon, label, onClick, disabled }: { icon: (p: { classNam
   );
 }
 
-/* ---------------------------------------------------------------- download all */
+/* ---------------------------------------------------------------- save all */
+
+const SHARE_SET = 10;
+const ZIP_SET = 60;
+
+async function allPhotos(weddingId: string, functionId: string): Promise<Photo[]> {
+  const all: Photo[] = [];
+  let before: string | null = null;
+  for (;;) {
+    const qs: string = new URLSearchParams({ function: functionId, limit: "120", ...(before ? { before } : {}) }).toString();
+    const r: Page = await api<Page>(`/api/w/${weddingId}/media?${qs}`);
+    all.push(...r.items.filter((p) => p.status === "live" && p.fullUrl));
+    if (!r.nextBefore) break;
+    before = r.nextBefore;
+  }
+  return all;
+}
+
+const canShareFiles = () => {
+  if (typeof navigator === "undefined" || !navigator.canShare) return false;
+  try {
+    return navigator.canShare({ files: [new File([new Blob(["x"], { type: "image/jpeg" })], "x.jpg", { type: "image/jpeg" })] });
+  } catch {
+    return false;
+  }
+};
 
 /**
- * Downloads every photo of a function as ZIP files of up to 60 photos each,
- * so phones with little memory cope with large galleries.
+ * Save a whole function's photos. On phones: the share sheet in sets of 10
+ * ("Save to Photos", Google Drive, Files...); each set needs one tap because
+ * phones only allow sharing right after a tap. On laptops: ZIP files of up
+ * to 60 photos so low-memory devices cope. Included from Utsav.
  */
 export function DownloadAll({ functionId, functionName }: { functionId: string; functionName: string }) {
   const b = useBundle();
   const toast = useToast();
   const [state, setState] = useState<{ done: number; total: number } | null>(null);
+  const [sets, setSets] = useState<{ photos: Photo[]; next: number } | null>(null);
+  const [busySet, setBusySet] = useState(false);
   if (!b.tools.includes("download_all")) return null;
+  const phone = /iPhone|iPad|Android/i.test(typeof navigator === "undefined" ? "" : navigator.userAgent) && canShareFiles();
+  const fileName = (i: number) => `${b.wedding.title} - ${functionName} ${String(i + 1).padStart(4, "0")}.jpg`.replace(/[^\w &.-]+/g, "");
 
-  async function run() {
+  async function start() {
     try {
-      const all: Photo[] = [];
-      let before: string | null = null;
-      for (;;) {
-        const qs: string = new URLSearchParams({ function: functionId, limit: "120", ...(before ? { before } : {}) }).toString();
-        const r: Page = await api<Page>(`/api/w/${b.wedding.id}/media?${qs}`);
-        all.push(...r.items.filter((p) => p.status === "live"));
-        if (!r.nextBefore) break;
-        before = r.nextBefore;
-      }
-      if (!all.length) return toast("No photos to download yet.", "info");
+      setState({ done: 0, total: 0 });
+      const photos = await allPhotos(b.wedding.id, functionId);
+      setState(null);
+      if (!photos.length) return toast("No photos to save yet.", "info");
+      if (phone) return setSets({ photos, next: 0 });
       const { zipSync } = await import("fflate");
-      setState({ done: 0, total: all.length });
-      const SET = 60;
-      for (let s = 0; s < all.length; s += SET) {
+      setState({ done: 0, total: photos.length });
+      for (let s = 0; s < photos.length; s += ZIP_SET) {
         const files: Record<string, Uint8Array> = {};
-        for (const [i, p] of all.slice(s, s + SET).entries()) {
-          const buf = new Uint8Array(await (await fetch(p.fullUrl!)).arrayBuffer());
-          files[`${functionName} ${String(s + i + 1).padStart(4, "0")}.jpg`] = buf;
-          setState({ done: s + i + 1, total: all.length });
+        for (const [i, p] of photos.slice(s, s + ZIP_SET).entries()) {
+          files[fileName(s + i)] = new Uint8Array(await (await fetch(p.fullUrl!)).arrayBuffer());
+          setState({ done: s + i + 1, total: photos.length });
         }
-        const zipped = zipSync(files, { level: 0 });
-        const url = URL.createObjectURL(new Blob([zipped as BlobPart], { type: "application/zip" }));
+        const url = URL.createObjectURL(new Blob([zipSync(files, { level: 0 }) as BlobPart], { type: "application/zip" }));
         const a = document.createElement("a");
         a.href = url;
-        a.download = `${b.wedding.title} - ${functionName}${all.length > SET ? ` (part ${s / SET + 1})` : ""}.zip`;
+        a.download = `${b.wedding.title} - ${functionName}${photos.length > ZIP_SET ? ` (part ${s / ZIP_SET + 1})` : ""}.zip`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
       }
-      toast(`${plural(all.length, "photo")} downloaded`);
+      toast(`${plural(photos.length, "photo")} downloaded`);
     } catch (e) {
       toast(friendly(e), "error");
     } finally {
@@ -335,11 +356,50 @@ export function DownloadAll({ functionId, functionName }: { functionId: string; 
     }
   }
 
+  async function shareNext() {
+    if (!sets) return;
+    setBusySet(true);
+    try {
+      const slice = sets.photos.slice(sets.next, sets.next + SHARE_SET);
+      const files = await Promise.all(
+        slice.map(async (p, i) => new File([await (await fetch(p.fullUrl!)).blob()], fileName(sets.next + i), { type: "image/jpeg" })),
+      );
+      await navigator.share({ files });
+      const next = sets.next + slice.length;
+      if (next >= sets.photos.length) {
+        setSets(null);
+        toast(`All ${plural(sets.photos.length, "photo")} shared`);
+      } else setSets({ ...sets, next });
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") toast(friendly(e), "error");
+    } finally {
+      setBusySet(false);
+    }
+  }
+
   return (
-    <button className="btn btn-sm btn-ghost" disabled={Boolean(state)} onClick={() => void run()}>
-      <IconDownload className="h-4 w-4" />
-      {state ? `Preparing ${state.done}/${state.total}` : "Download all"}
-    </button>
+    <>
+      <button className="btn btn-sm btn-ghost" disabled={Boolean(state)} onClick={() => void start()}>
+        <IconDownload className="h-4 w-4" />
+        {state ? (state.total ? `Preparing ${state.done}/${state.total}` : "Gathering…") : "Save all"}
+      </button>
+      <Sheet open={Boolean(sets)} onClose={() => setSets(null)} title={`Save ${functionName}`}>
+        {sets && (
+          <>
+            <p className="-mt-1 mb-4 text-ink-soft">
+              {sets.photos.length} photos, in sets of {SHARE_SET}. Tap below, then choose <strong>Save Images</strong> (iPhone),{" "}
+              <strong>Save to Photos</strong>, or <strong>Drive</strong>.
+            </p>
+            <div className="mb-4 h-2 overflow-hidden rounded-full bg-gold-pale">
+              <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(sets.next / sets.photos.length) * 100}%` }} />
+            </div>
+            <button className="btn btn-primary btn-block" disabled={busySet} onClick={() => void shareNext()}>
+              {busySet ? "Preparing…" : `Save photos ${sets.next + 1}-${Math.min(sets.next + SHARE_SET, sets.photos.length)}`}
+            </button>
+          </>
+        )}
+      </Sheet>
+    </>
   );
 }
 

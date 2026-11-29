@@ -142,3 +142,28 @@ export async function ensureBucket() {
     cache: "no-store",
   });
 }
+
+/** Delete stored files (gallery closing). Missing files are ignored. */
+export async function deleteObjects(keys: string[]) {
+  if (!keys.length) return;
+  if (backend() === "local") {
+    const fs = await import("node:fs/promises");
+    for (const k of keys) {
+      try {
+        await fs.rm(await localPath(k), { force: true });
+      } catch {
+        /* unknown key shape or already gone */
+      }
+    }
+    return;
+  }
+  for (let i = 0; i < keys.length; i += 100) {
+    const res = await fetch(`${env.supabaseUrl()}/storage/v1/object/${BUCKET}`, {
+      method: "DELETE",
+      headers: sbHeaders({ "content-type": "application/json" }),
+      body: JSON.stringify({ prefixes: keys.slice(i, i + 100) }),
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error(`storage_delete_failed_${res.status}`);
+  }
+}

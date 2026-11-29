@@ -174,5 +174,35 @@ select tests.login('dad');
 select is((select public.join_wedding(token, 'Dad') from draft_link), (select id from draft),
   'after payment, the same guest link works');
 
+-- Co-owner allowance by pack (Rasm 2) and unlimited guests (Shahi)
+reset role;
+update public.weddings set co_host_cap = 2 where id = tests.w('b');   -- b has cohost + cohost2 = 2
+insert into auth.users (id, is_anonymous) values (tests.u('b_third'), false);
+insert into public.memberships (wedding_id, user_id, role, display_name) values (tests.w('b'), tests.u('b_third'), 'guest', 'Third');
+select tests.login('b_owner');
+select throws_ok(format('select public.set_member_role(%L, %L, %L)', tests.w('b'), tests.u('b_third'), 'co_host'),
+  '53400', 'co_host_limit_reached', 'a third co-owner is refused when the pack allows 2');
+select lives_ok(format('select public.remove_member(%L, %L)', tests.w('b'), tests.u('b_cohost2')), 'the owner removes one co-owner');
+select lives_ok(format('select public.set_member_role(%L, %L, %L)', tests.w('b'), tests.u('b_third'), 'co_host'), 'now there is room');
+select throws_ok(format('select public.restore_member(%L, %L)', tests.w('b'), tests.u('b_cohost2')),
+  '53400', 'co_host_limit_reached', 'restoring a removed co-owner also respects the allowance');
+select throws_ok(format('update public.weddings set co_host_cap = 10 where id = %L', tests.w('b')), '42501', null,
+  'an owner cannot raise the co-owner allowance from the app');
+
+reset role;
+update public.weddings set guest_cap = null where id = tests.w('b');
+insert into auth.users (id, is_anonymous) select tests.u('crowd' || i), true from generate_series(1, 3) i;
+select tests.login('crowd1');
+select is(public.join_wedding(tests.token('b', 'wedding'), 'Crowd 1'), tests.w('b'), 'with unlimited guests anyone with the link can join');
+
+-- Gallery closes after its retention date
+reset role;
+update public.weddings set purge_after = current_date - 1 where id = tests.w('b');
+select tests.login('b_owner');
+select is(tests.count_visible('media', 'b'), 0::bigint, 'after the gallery closes even the owner sees no photos');
+select tests.login('b_guest');
+select throws_ok(format($q$insert into public.media (wedding_id, function_id, uploader_id, uploader_name, content_type, bytes) values (%L, %L, auth.uid(), '', 'image/jpeg', 10)$q$,
+  tests.w('b'), tests.f('b', 'sangeet')), '42501', null, 'and no new photos can be added');
+
 select * from finish();
 rollback;

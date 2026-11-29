@@ -11,7 +11,10 @@ export type Wedding = {
   ends_on: string | null;
   status: "draft" | "active" | "archived";
   pack_id: "shagun" | "utsav" | "shahi" | null;
-  guest_cap: number;
+  guest_cap: number | null;
+  co_host_cap: number;
+  purge_after: string | null;
+  guests_joined: number;
   photo_cap: number | null;
   photos_used: number;
   function_cap: number | null;

@@ -49,6 +49,7 @@ const MESSAGES: Record<string, string> = {
   member_not_found: "We couldn't find that person.",
   media_not_found: "That photo isn't available any more.",
   function_limit_reached: "Your pack covers this many functions. Upgrade to Utsav for every function of the wedding.",
+  too_many_co_hosts_for_pack: "This wedding already has more co-owners than that pack allows. Remove some, or choose a bigger pack.",
   too_many_functions_for_pack: "This wedding already has more functions than Rasm covers. Utsav and Shahi include every function.",
   photo_limit_reached: "The wedding's photo space is full. The family can add more from their cockpit.",
   pick_function: "Which function is this photo from?",

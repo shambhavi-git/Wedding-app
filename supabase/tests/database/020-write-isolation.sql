@@ -95,6 +95,10 @@ returns table (tbl text, op text, stmt text) language sql stable as $$
     ('shagun_notes', 'update', format($q$update public.shagun_notes set amount_paise = 1 where wedding_id = %L$q$, tests.w(w))),
     ('shagun_notes', 'delete', format($q$delete from public.shagun_notes where wedding_id = %L and giver_id <> auth.uid()$q$, tests.w(w))),
 
+    ('removal_requests', 'insert', format($q$insert into public.removal_requests (wedding_id, media_id) values (%L, %L)$q$, tests.w(w), tests.m(w, 'live'))),
+    ('removal_requests', 'update', format($q$update public.removal_requests set resolved_at = now() where wedding_id = %L$q$, tests.w(w))),
+    ('removal_requests', 'delete', format($q$delete from public.removal_requests where wedding_id = %L$q$, tests.w(w))),
+
     ('features', 'insert', $q$insert into public.features (id, kind, name, description, sort) values ('free', 'section', 'x', 'x', 1)$q$),
     ('features', 'update', $q$update public.features set name = name$q$),
     ('features', 'delete', $q$delete from public.features$q$),

@@ -47,6 +47,7 @@ export function PackPicker({
               onClick={() => {
                 onSelect(p.id);
                 if (p.photos === null) setExtraPhotos(0);
+                if (p.guests === null) setExtraGuests(0);
               }}
               className={`w-full rounded-3xl p-5 text-left transition-all disabled:opacity-40 ${on ? "card-dark" : "card"}`}
             >
@@ -86,6 +87,7 @@ export function PackPicker({
         })}
       </div>
 
+      {sel.guests !== null && (
       <Stepper
         title="More guests"
         sub={`${EXTRA_GUESTS_BLOCK} more for ${rupees(EXTRA_GUESTS_PRICE_PAISE)}`}
@@ -93,6 +95,7 @@ export function PackPicker({
         unit={EXTRA_GUESTS_BLOCK}
         onChange={setExtraGuests}
       />
+      )}
       {sel.photos !== null && (
         <Stepper
           title="More photo space"
@@ -130,5 +133,5 @@ export function packTotal(selected: PackId, current: PackId | null | undefined, 
   const cur = packById(current ?? null);
   const base = !cur ? p.pricePaise : packRank(selected) > packRank(cur.id) ? p.pricePaise - cur.pricePaise : 0;
   const target = cur && packRank(selected) <= packRank(cur.id) ? cur : p;
-  return base + extraGuests * EXTRA_GUESTS_PRICE_PAISE + (target.photos === null ? 0 : extraPhotos * EXTRA_PHOTOS_PRICE_PAISE);
+  return base + (target.guests === null ? 0 : extraGuests * EXTRA_GUESTS_PRICE_PAISE) + (target.photos === null ? 0 : extraPhotos * EXTRA_PHOTOS_PRICE_PAISE);
 }

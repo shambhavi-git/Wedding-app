@@ -60,6 +60,7 @@ export default function GuestLayout({ children }: { children: ReactNode }) {
         </Link>
       )}
       {children}
+      <p className="pb-4 pt-8 text-center font-royal text-[10px] tracking-[0.3em] text-ink-faint">MADE WITH JHAROKHA</p>
       <UploadStatus />
       <CameraSheet open={camera} onClose={() => setCamera(false)} />
       <nav className="tabbar" aria-label="Main">

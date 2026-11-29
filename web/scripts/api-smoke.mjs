@@ -107,7 +107,7 @@ check("create order", r.status === 200 && r.json.provider === "demo", r.json);
 r = await owner("POST", "/api/payments/demo", { orderId: r.json.orderId });
 check("demo payment", r.status === 200, r.json);
 r = await owner("GET", `/api/w/${W}`);
-check("wedding active on Utsav: 500 guests, 500 photos", r.json.wedding.status === "active" && r.json.wedding.pack_id === "utsav" && r.json.wedding.guest_cap === 500 && r.json.wedding.photo_cap === 500, r.json.wedding);
+check("wedding active on Utsav: 250+100 guests, 500 photos, 5 co-owners", r.json.wedding.status === "active" && r.json.wedding.pack_id === "utsav" && r.json.wedding.guest_cap === 350 && r.json.wedding.photo_cap === 500 && r.json.wedding.co_host_cap === 5, r.json.wedding);
 check("Utsav unlocks shagun, photographer still greyed", r.json.features.find((f) => f.feature_id === "shagun")?.included && !r.json.features.find((f) => f.feature_id === "photographer")?.included);
 
 // Add-ons after going live: +500 photos only

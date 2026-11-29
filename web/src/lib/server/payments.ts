@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { env, razorpayEnabled } from "./env";
 import { asService, asUser, type Tx } from "./db";
 import type { Session } from "./auth";
-import { EXTRA_GUESTS_BLOCK, EXTRA_GUESTS_PRICE_PAISE, EXTRA_PHOTOS_PRICE_PAISE, packById, packRank, photoCap, type PackId } from "@/lib/packs";
+import { EXTRA_GUESTS_PRICE_PAISE, EXTRA_PHOTOS_PRICE_PAISE, guestCap, packById, packRank, photoCap, type PackId } from "@/lib/packs";
 import { HttpError } from "./http";
 
 /**
@@ -30,14 +30,20 @@ export async function quote(tx: Tx, weddingId: string, packId: PackId, extraGues
   if (!w) throw new HttpError(404, "not_found");
   const current = packById(w.pack_id);
   const live = Boolean(current) && w.status !== "draft";
-  // A pack must cover the functions already added (Rasm: 3).
-  if (pack.functions !== null && (!live || packRank(packId) > packRank(current!.id))) {
-    const [{ n }] = await tx.query<{ n: number }>("select count(*)::int as n from public.functions where wedding_id = $1", [weddingId]);
-    if (n > pack.functions) throw new HttpError(409, "too_many_functions_for_pack");
+  // A pack must cover what the wedding already has (functions, co-owners).
+  if (!live || packRank(packId) > packRank(current!.id)) {
+    const [{ fns, cos }] = await tx.query<{ fns: number; cos: number }>(
+      `select (select count(*)::int from public.functions where wedding_id = $1) as fns,
+              (select count(*)::int from public.memberships where wedding_id = $1 and role = 'co_host' and status = 'active') as cos`,
+      [weddingId],
+    );
+    if (pack.functions !== null && fns > pack.functions) throw new HttpError(409, "too_many_functions_for_pack");
+    if (cos > pack.coHosts) throw new HttpError(409, "too_many_co_hosts_for_pack");
   }
   const target = live && packRank(packId) <= packRank(current!.id) ? current! : pack;
-  // Unlimited photos (Shahi) needs no extra photo space.
+  // Unlimited packs need no extra space.
   const photos = target.photos === null ? 0 : extraPhotoBlocks;
+  extraGuestBlocks = target.guests === null ? 0 : extraGuestBlocks;
   const extras = extraGuestBlocks * EXTRA_GUESTS_PRICE_PAISE + photos * EXTRA_PHOTOS_PRICE_PAISE;
   if (!live) return { kind: "purchase", packId, extraGuestBlocks, extraPhotoBlocks: photos, amountPaise: pack.pricePaise + extras };
   if (packRank(packId) > packRank(current!.id)) {
@@ -112,10 +118,10 @@ export async function markPaid(tx: Tx, where: { orderId?: string; razorpayOrderI
   await tx.query(
     `update public.weddings
      set status = case when status = 'archived' then status else 'active' end,
-         pack_id = $2, guest_cap = $3, photo_cap = $4, function_cap = $5,
-         purge_after = coalesce(purge_after, coalesce(ends_on, current_date) + 365)
+         pack_id = $2, guest_cap = $3, photo_cap = $4, function_cap = $5, co_host_cap = $6,
+         purge_after = coalesce(ends_on, starts_on, current_date) + $7::int
      where id = $1`,
-    [o.wedding_id, best, pack.guests + blocks * EXTRA_GUESTS_BLOCK, photoCap(pack, photo_blocks), pack.functions],
+    [o.wedding_id, best, guestCap(pack, blocks), photoCap(pack, photo_blocks), pack.functions, pack.coHosts, pack.galleryDays],
   );
   await tx.query(
     "insert into public.audit_log (wedding_id, actor_id, action, target) values ($1, null, 'order.paid', $2)",

@@ -32,7 +32,7 @@ export const GET = handle<{ id: string; mid: string }>(async (_req, p) => {
 const Schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("hide") }),
   z.object({ action: z.literal("unhide") }),
-  z.object({ action: z.literal("delete") }),
+  z.object({ action: z.literal("request_removal"), reason: z.string().trim().max(500).optional() }),
   z.object({ action: z.literal("move"), functionId: uuid }),
   z.object({ action: z.literal("report"), reason: z.string().trim().max(500).optional() }),
 ]);
@@ -49,8 +49,8 @@ export const POST = handle<{ id: string; mid: string }>(async (req, p) => {
       case "unhide":
         await tx.query("select public.set_media_hidden($1, $2, $3)", [id, mid, b.action === "hide"]);
         break;
-      case "delete":
-        await tx.query("select public.delete_media($1, $2)", [id, mid]);
+      case "request_removal":
+        await tx.query("select public.request_media_removal($1, $2, $3)", [id, mid, b.reason ?? null]);
         break;
       case "move":
         await tx.query("select public.move_media($1, $2, $3)", [id, mid, b.functionId]);

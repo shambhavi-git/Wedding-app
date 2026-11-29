@@ -76,7 +76,7 @@ function Billing() {
           <div className="card-dark p-5">
             <p className="font-royal text-[10px] tracking-[0.3em] text-gold-light">CURRENT PACK</p>
             <p className="mt-1 font-display text-3xl font-semibold text-primary-ink">{current!.name}</p>
-            <p className="text-primary-ink/80">Up to {w.guest_cap} guests · {w.photo_cap === null ? "unlimited photos" : `${w.photos_used} of ${w.photo_cap} photos used`}</p>
+            <p className="text-primary-ink/80">{w.guest_cap === null ? "Unlimited guests" : `${w.guests_joined} of ${w.guest_cap} guests`} · {w.photo_cap === null ? "unlimited photos" : `${w.photos_used} of ${w.photo_cap} photos used`}</p>
           </div>
         ) : (
           <div className="card-dark p-5">

@@ -6,6 +6,7 @@ import { enqueue, useUploadQueue } from "@/lib/client/uploads";
 import { functionForTime } from "@/lib/client/timing";
 import { isAdmin, sectionLive } from "@/lib/client/types";
 import { useToast } from "@/components/ui/kit";
+import { ArchFrame, CornerFlourish } from "@/components/motifs/Ornaments";
 import { IconCamera, IconImage, IconRefresh, IconSparkle, IconX } from "@/components/motifs/Icons";
 
 type Torch = MediaTrackCapabilities & { torch?: boolean; zoom?: { min: number; max: number } };
@@ -151,13 +152,18 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
       <input ref={pickRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { void onFiles(e.target.files, false); e.target.value = ""; }} />
       <input ref={nativeRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void onFiles(e.target.files, true); e.target.value = ""; }} />
 
-      {/* top bar */}
-      <div className="safe-top absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 bg-gradient-to-b from-black/70 to-transparent px-3 pb-6">
+      {/* top bar: close, the couple's initials, flash */}
+      <div className="safe-top absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2 bg-gradient-to-b from-black/70 via-black/30 to-transparent px-3 pb-8">
         <button onClick={onClose} aria-label="Close camera" className="grid h-11 w-11 place-items-center rounded-full bg-white/15 backdrop-blur"><IconX className="h-5 w-5" /></button>
-        <button onClick={() => setPicker(true)} className="flex min-w-0 items-center gap-1.5 rounded-full bg-white/15 px-4 py-2 text-sm backdrop-blur" aria-label="Change function">
-          {auto?.id === fnId && <IconSparkle className="h-4 w-4 text-gold-light" />}
-          <span className="truncate">{chosen ? `Saving to ${chosen.name}` : "Pick a function"}</span>
-        </button>
+        <div className="flex min-w-0 flex-col items-center">
+          <p className="script foil text-[30px] leading-none drop-shadow" aria-label={`${b.wedding.couple_one} and ${b.wedding.couple_two}`}>
+            {(b.wedding.couple_one ?? "").charAt(0)}<span className="mx-0.5 text-[0.7em]">&amp;</span>{(b.wedding.couple_two ?? "").charAt(0)}
+          </p>
+          <button onClick={() => setPicker(true)} className="mt-2 flex max-w-[220px] items-center gap-1.5 rounded-full bg-black/35 px-3.5 py-1.5 text-[13px] ring-1 ring-gold-light/40 backdrop-blur" aria-label="Change function">
+            {auto?.id === fnId && <IconSparkle className="h-3.5 w-3.5 flex-none text-gold-light" />}
+            <span className="truncate">{chosen ? `Saving to ${chosen.name}` : "Pick a function"}</span>
+          </button>
+        </div>
         {canTorch ? (
           <button onClick={() => void toggleTorch()} aria-label={torchOn ? "Flash off" : "Flash on"} aria-pressed={torchOn} className={`grid h-11 w-11 place-items-center rounded-full backdrop-blur ${torchOn ? "bg-gold-light text-black" : "bg-white/15"}`}>
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2Z" /></svg>
@@ -168,6 +174,8 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
       {/* viewfinder */}
       <div className="relative flex-1 overflow-hidden">
         <video ref={videoRef} playsInline muted autoPlay className={`h-full w-full object-cover ${facing === "user" ? "-scale-x-100" : ""}`} />
+        {/* A carved jharokha frame on screen only - photos are saved exactly as taken. */}
+        {status === "live" && <ViewfinderFrame />}
         {flash && <div className="absolute inset-0 bg-white" style={{ animation: "fade 0.18s ease reverse" }} />}
         {full ? (
           <Overlay title="Photo space is full" body={isAdmin(b.me) ? `This wedding has used all ${cap} photos in its pack. Add more space from Pack & payments.` : "This wedding's photo space is full. Please let the family know - they can add more."}>
@@ -232,6 +240,18 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function ViewfinderFrame() {
+  return (
+    <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+      <div className="absolute inset-x-3 bottom-3 top-[92px]">
+        <ArchFrame className="h-full w-full text-gold-light/75 drop-shadow-[0_0_6px_rgba(0,0,0,.5)]" />
+      </div>
+      <CornerFlourish className="absolute bottom-2 left-2 h-12 w-12 -rotate-90 text-gold-light/70" />
+      <CornerFlourish className="absolute bottom-2 right-2 h-12 w-12 rotate-180 text-gold-light/70" />
     </div>
   );
 }

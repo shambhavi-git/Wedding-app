@@ -33,7 +33,6 @@ export default function EditFunction() {
   const [venueId, setVenueId] = useState<string>("");
   const [dress, setDress] = useState("");
   const [notes, setNotes] = useState("");
-  const [visibility, setVisibility] = useState<"all" | "link_only">("all");
   const [busy, setBusy] = useState(false);
   const [venueSheet, setVenueSheet] = useState(false);
   const [menu, setMenu] = useState<Menu | null | undefined>(undefined);
@@ -49,7 +48,6 @@ export default function EditFunction() {
     setVenueId(f.venue_id ?? "");
     setDress(f.dress_code ?? "");
     setNotes(f.notes ?? "");
-    setVisibility(f.visibility === "link_only" ? "link_only" : "all");
   }, [f]);
 
   if (!f)
@@ -70,7 +68,7 @@ export default function EditFunction() {
       if (startsAt && endsAt && endsAt <= startsAt) endsAt = new Date(new Date(endsAt).getTime() + 86400000).toISOString();
       await api(`/api/w/${b.wedding.id}/functions/${fid}`, {
         method: "PATCH",
-        body: { name: name.trim(), startsAt, endsAt, venueId: venueId || null, dressCode: dress.trim() || null, notes: notes.trim() || null, visibility },
+        body: { name: name.trim(), startsAt, endsAt, venueId: venueId || null, dressCode: dress.trim() || null, notes: notes.trim() || null },
       });
       await b.refresh();
       toast("Saved - guests see it straight away");
@@ -107,14 +105,6 @@ export default function EditFunction() {
           </Field>
           <Field label="Dress code">{(id) => <input id={id} className="input" value={dress} onChange={(e) => setDress(e.target.value)} placeholder="Shades of yellow" />}</Field>
           <Field label="Notes for guests">{(id) => <textarea id={id} className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Lunch will follow. Carry an extra outfit - it gets messy!" />}</Field>
-          <p className="field-label">Who can see it</p>
-          <div className="mb-2 grid grid-cols-2 gap-2">
-            <button type="button" aria-pressed={visibility === "all"} className="chip !min-h-[48px] justify-center" onClick={() => setVisibility("all")}>All guests</button>
-            <button type="button" aria-pressed={visibility === "link_only"} className="chip !min-h-[48px] justify-center" onClick={() => setVisibility("link_only")}><IconLock className="h-4 w-4" /> Private</button>
-          </div>
-          <p className="mb-4 text-sm text-ink-soft">
-            {visibility === "all" ? "Everyone who joined the wedding sees this function and its photos." : "Only people who join with this function's own link (create it in Share) - e.g. a family-only haldi."}
-          </p>
           <button className="btn btn-primary btn-block" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save"}</button>
         </fieldset>
 

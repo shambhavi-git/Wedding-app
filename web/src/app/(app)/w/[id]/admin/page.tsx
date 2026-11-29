@@ -7,7 +7,7 @@ import { useBundle } from "@/lib/client/wedding";
 import { useLoad } from "@/lib/client/useLoad";
 import { can } from "@/lib/client/types";
 import { packById } from "@/lib/packs";
-import { plural, weddingDates } from "@/lib/client/format";
+import { dateOnly, plural, weddingDates } from "@/lib/client/format";
 import { ShareCard, type JoinLink } from "@/components/app/ShareCard";
 import { UpsellCard } from "@/components/app/Upsell";
 import { Diya, Monogram, PetalBurst } from "@/components/ui/kit";
@@ -123,7 +123,7 @@ function Home() {
       </section>
 
       <section className="grid grid-cols-2 gap-3">
-        <Stat label="Guests joined" value={s ? `${s.guests}` : "–"} sub={s ? `${w.status === "active" ? `of ${w.guest_cap}` : "after going live"}${s.guests_today ? ` · +${s.guests_today} today` : ""}` : ""} icon={IconUsers} href={`${base}/guests`} />
+        <Stat label="Guests joined" value={s ? `${s.guests}` : "–"} sub={s ? `${w.status === "active" ? (w.guest_cap === null ? "no limit" : `of ${w.guest_cap}`) : "after going live"}${s.guests_today ? ` · +${s.guests_today} today` : ""}` : ""} icon={IconUsers} href={`${base}/guests`} />
         <Stat label="Photos" value={s ? `${s.photos}` : "–"} sub={s?.photos_today ? `+${s.photos_today} today` : "shared by guests"} icon={IconGallery} href={`${base}/photos`} />
       </section>
 
@@ -152,7 +152,12 @@ function Home() {
       )}
 
       <div className="flex justify-center py-4"><Diya className="h-12 w-12" /></div>
-      {pack && <p className="pb-2 text-center text-xs text-ink-faint">{pack.name} pack · up to {w.guest_cap} guests</p>}
+      {pack && (
+        <p className="pb-2 text-center text-xs text-ink-faint">
+          {pack.name} pack · {w.guest_cap === null ? "unlimited guests" : `up to ${w.guest_cap} guests`}
+          {w.purge_after ? ` · gallery open until ${dateOnly(w.purge_after)}` : ""}
+        </p>
+      )}
     </main>
   );
 }

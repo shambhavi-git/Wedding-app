@@ -60,13 +60,13 @@ export default function Team() {
       <BackHeader kicker="Curate together" title="Co-owners" back={`/w/${b.wedding.id}/admin/more`} />
       <div className="space-y-4 px-4">
         <div className="card-dark p-5">
-          <p className="font-display text-xl font-semibold text-primary-ink">{coCount} of 10 co-owners</p>
+          <p className="font-display text-xl font-semibold text-primary-ink">{coCount} of {b.wedding.co_host_cap} co-owners</p>
           <p className="mt-1 text-[15px] text-primary-ink/80">
             Co-owners help curate what guests see. Every co-owner can see the full guest list. {owner ? "You choose what each one can change - any time." : "The main owner decides what each co-owner can change."}
           </p>
           {owner && (
-            <button className="btn btn-gold btn-block mt-4" disabled={busy || coCount >= 10} onClick={() => void newInvite()}>
-              <IconPlus className="h-4 w-4" /> {coCount >= 10 ? "10 co-owners - remove one to add another" : "Invite a co-owner"}
+            <button className="btn btn-gold btn-block mt-4" disabled={busy || coCount >= b.wedding.co_host_cap} onClick={() => void newInvite()}>
+              <IconPlus className="h-4 w-4" /> {coCount >= b.wedding.co_host_cap ? `Your pack allows ${b.wedding.co_host_cap} co-owners` : "Invite a co-owner"}
             </button>
           )}
         </div>

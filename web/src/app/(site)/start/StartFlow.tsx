@@ -56,7 +56,8 @@ export function StartFlow() {
 
   const pack = packById(draft.packId)!;
   const photoBlocks = pack.photos === null ? 0 : draft.photos ?? 0;
-  const total = packTotal(draft.packId, null, draft.extra, photoBlocks);
+  const guestBlocks = pack.guests === null ? 0 : draft.extra;
+  const total = packTotal(draft.packId, null, guestBlocks, photoBlocks);
   const set = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
 
   async function refreshMe() {
@@ -102,7 +103,7 @@ export function StartFlow() {
     setError(null);
     setBusy(true);
     try {
-      const r = await startCheckout(draft.weddingId, draft.packId, draft.extra, photoBlocks, {
+      const r = await startCheckout(draft.weddingId, draft.packId, guestBlocks, photoBlocks, {
         name: me?.user?.profile?.full_name,
         email: me?.user?.profile?.email ?? me?.user?.email,
         phone: me?.user?.profile?.phone,
@@ -216,9 +217,9 @@ export function StartFlow() {
                     </div>
                   </div>
                   <div className="hairline my-5" />
-                  <Line label={`${pack.name} pack · ${pack.guests} guests · ${pack.photos === null ? "unlimited" : pack.photos} photos`} value={rupees(pack.pricePaise)} />
+                  <Line label={`${pack.name} pack · ${pack.guests === null ? "unlimited" : pack.guests} guests · ${pack.photos === null ? "unlimited" : pack.photos} photos`} value={rupees(pack.pricePaise)} />
                   <p className="-mt-1 mb-1 text-right text-xs text-ink-faint">Launch offer · regular <span className="line-through">{rupees(pack.listPricePaise)}</span></p>
-                  {draft.extra > 0 && <Line label={`${draft.extra * EXTRA_GUESTS_BLOCK} more guests`} value={rupees(draft.extra * EXTRA_GUESTS_PRICE_PAISE)} />}
+                  {guestBlocks > 0 && <Line label={`${guestBlocks * EXTRA_GUESTS_BLOCK} more guests`} value={rupees(guestBlocks * EXTRA_GUESTS_PRICE_PAISE)} />}
                   {photoBlocks > 0 && <Line label={`${photoBlocks * EXTRA_PHOTOS_BLOCK} more photos`} value={rupees(photoBlocks * EXTRA_PHOTOS_PRICE_PAISE)} />}
                   <div className="hairline my-4" />
                   <Line label="Total (incl. GST)" value={rupees(total)} strong />
