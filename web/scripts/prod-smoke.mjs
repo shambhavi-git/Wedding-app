@@ -63,6 +63,17 @@ try {
   a = await owner("GET", "/api/me");
   check("signed in as a host with a profile", a.json.user && !a.json.user.isAnonymous && a.json.user.profile?.full_name === "Smoke Test", a.json);
 
+  // 1b. Laptop QR -> phone: one-time code signs the phone in as the same host
+  a = await owner("POST", "/api/auth/handoff", { next: "/weddings" });
+  check("laptop gets a one-time phone code", a.status === 200 && a.json.url?.includes("/h/"), a.json);
+  const phone = jar();
+  const hp = await phone("PUT", "/api/auth/handoff", { code: a.json.url.split("/h/")[1] });
+  check("phone signs in with the code", hp.status === 200, hp.json);
+  const pm = await phone("GET", "/api/me");
+  check("phone is the same host", pm.json.user?.id === u.id && !pm.json.user.isAnonymous, pm.json.user);
+  const again = await jar()("PUT", "/api/auth/handoff", { code: a.json.url.split("/h/")[1] });
+  check("the code works only once", again.status === 410, again.json);
+
   // 2. Wedding, payment (test mode), function
   a = await owner("POST", "/api/weddings", { coupleOne: "Test", coupleTwo: "Couple", displayName: "Smoke" });
   weddingId = a.json.id;
