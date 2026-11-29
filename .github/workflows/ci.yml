@@ -61,6 +61,7 @@ jobs:
       - run: npx next typegen
       - run: npx tsc --noEmit
       - run: npm run lint
+      - run: node scripts/test-invite-parser.mjs
       - run: npm run build
       - name: No server secrets in client-reachable code
         run: |
@@ -68,3 +69,37 @@ jobs:
             echo "::error::Server-only secret referenced in web/src. Keep service-role and R2 keys in server-only modules."
             exit 1
           fi
+
+  # The whole product, end to end, on phone screens: owner signs up, pays
+  # (test mode), curates; a guest joins, uploads a photo, opens shagun.
+  # Runs against the embedded database with the real migrations.
+  app-e2e:
+    name: App end-to-end (owner + guest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Start server (local backend)
+        run: |
+          npx next start -p 3100 > server.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:3100/api/config && break; sleep 1; done
+      - run: node scripts/api-smoke.mjs http://localhost:3100
+      - run: node scripts/e2e.mjs http://localhost:3100 e2e-shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: |
+            web/e2e-shots
+            web/server.log

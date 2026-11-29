@@ -38,7 +38,7 @@ export const GET = handle<{ id: string }>(async (_req, { id }) => {
       [id],
     );
     const [shagun] = await tx.query(
-      "select upi_id, payee_name, note from public.shagun_settings where wedding_id = $1",
+      "select upi_id, payee_name, note, show_progress from public.shagun_settings where wedding_id = $1",
       [id],
     );
     const goals = await tx.query(
@@ -47,7 +47,17 @@ export const GET = handle<{ id: string }>(async (_req, { id }) => {
        from public.shagun_goals where wedding_id = $1 order by sort, created_at`,
       [id],
     );
-    return { wedding, me, features, functions, venues, menus, shagun: shagun ?? null, goals, fetchedAt: new Date().toISOString() };
+    // "Raised so far" per goal (empty unless the couple shows it, or you manage shagun).
+    const shagunTotals = shagun ? await tx.query("select goal_id, total_paise, givers from public.shagun_totals($1)", [id]) : [];
+    // Paid tools the pack includes (e.g. "download_all"), for everyone's UI.
+    const tools = (
+      await tx.query<{ feature_id: string }>(
+        `select pf.feature_id from public.pack_features pf join public.features f on f.id = pf.feature_id
+         where f.kind = 'tool' and pf.pack_id = (select pack_id from public.weddings where id = $1)`,
+        [id],
+      )
+    ).map((r) => r.feature_id);
+    return { wedding, me, features, tools, functions, venues, menus, shagun: shagun ?? null, goals, shagunTotals, fetchedAt: new Date().toISOString() };
   });
 });
 

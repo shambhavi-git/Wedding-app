@@ -1,0 +1,73 @@
+"use client";
+
+/** Calls our Route Handlers. Errors carry the server's short code. */
+export class ApiError extends Error {
+  constructor(public code: string, public status: number, public detail?: string) {
+    super(code);
+  }
+}
+
+export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method: opts.method ?? (opts.body === undefined ? "GET" : "POST"),
+      headers: opts.body === undefined ? undefined : { "content-type": "application/json" },
+      body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+      credentials: "same-origin",
+      cache: "no-store",
+      signal: opts.signal,
+    });
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw e;
+    throw new ApiError("offline", 0);
+  }
+  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok) throw new ApiError(String(json.error ?? "server_error"), res.status, json.detail as string | undefined);
+  return json as T;
+}
+
+/** Friendly, warm text for every error code the server can return. */
+const MESSAGES: Record<string, string> = {
+  offline: "No signal right now. We'll keep trying - you can carry on.",
+  not_signed_in: "Please sign in again.",
+  host_sign_in_required: "This needs a verified phone number or email. Please sign in as a host.",
+  auth_failed: "That code didn't work. Please check it and try again.",
+  invalid_link: "This invitation link isn't active any more. Please ask the family for the latest one.",
+  link_not_open_yet: "This link opens closer to the day. Please try again later.",
+  link_expired: "This link has expired. Please ask the family for a new one.",
+  removed: "You no longer have access to this wedding. Please speak to the family if this is a mistake.",
+  guest_cap_reached: "The guest list is full for now. Please let the family know so they can make room.",
+  wedding_closed: "This wedding's app has been closed by the family.",
+  wedding_not_open: "The family is still preparing the app. Please try this link again soon.",
+  co_host_limit_reached: "This wedding already has 10 co-owners. Remove one to add another.",
+  invalid_name: "Please enter your name (up to 80 characters).",
+  not_host: "Only the wedding's admins can do this.",
+  not_owner: "Only the main owner can do this.",
+  not_allowed: "You don't have permission to do this. The main owner can give you access.",
+  not_member: "You're not part of this wedding.",
+  member_not_found: "We couldn't find that person.",
+  media_not_found: "That photo isn't available any more.",
+  pick_function: "Which function is this photo from?",
+  upload_missing: "The photo didn't finish uploading. Retrying…",
+  file_rejected: "This file couldn't be used. Please try another photo.",
+  invalid_feature: "That section can't be switched.",
+  feature_not_in_pack: "This is part of a bigger pack. Upgrade to use it.",
+  payments_not_configured: "Payments aren't switched on yet.",
+  payment_signature_invalid: "We couldn't confirm that payment. If money was taken, it will be confirmed automatically within minutes.",
+  payment_provider_error: "The payment service didn't respond. Please try again.",
+  invalid_pack: "Please choose a pack.",
+  nothing_to_buy: "Your wedding already has this pack.",
+  already_exists: "That already exists.",
+  invalid_input: "Some details look off. Please check and try again.",
+  invalid_value: "Some details look off. Please check and try again.",
+  service_not_configured: "We're putting the final touches on our service. Please try again shortly.",
+  server_error: "Something went wrong on our side. Please try again.",
+  limit_reached: "A limit has been reached.",
+};
+
+export function friendly(e: unknown): string {
+  if (e instanceof ApiError) return MESSAGES[e.code] ?? MESSAGES.server_error;
+  if (e instanceof Error && MESSAGES[e.message]) return MESSAGES[e.message];
+  return MESSAGES.server_error;
+}

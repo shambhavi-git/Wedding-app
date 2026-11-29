@@ -93,7 +93,7 @@ returns table (tbl text, op text, stmt text) language sql stable as $$
 
     ('shagun_notes', 'insert', format($q$insert into public.shagun_notes (wedding_id, giver_id, giver_name, message) values (%L, auth.uid(), '', 'x')$q$, tests.w(w))),
     ('shagun_notes', 'update', format($q$update public.shagun_notes set amount_paise = 1 where wedding_id = %L$q$, tests.w(w))),
-    ('shagun_notes', 'delete', format($q$delete from public.shagun_notes where wedding_id = %L$q$, tests.w(w))),
+    ('shagun_notes', 'delete', format($q$delete from public.shagun_notes where wedding_id = %L and giver_id <> auth.uid()$q$, tests.w(w))),
 
     ('features', 'insert', $q$insert into public.features (id, kind, name, description, sort) values ('free', 'section', 'x', 'x', 1)$q$),
     ('features', 'update', $q$update public.features set name = name$q$),

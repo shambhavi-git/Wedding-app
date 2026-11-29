@@ -13,7 +13,12 @@ export const GET = handle<{ token: string }>(async (_req, p) => {
   const t = token.parse(p.token);
   const s = await sessionOrAnonymous();
   return asUser(s, async (tx) => {
-    const [preview] = await tx.query("select * from public.preview_join_link($1)", [t]);
+    const [preview] = await tx.query(
+      `select wedding_id, couple_one, couple_two, title, city, starts_on::text as starts_on, ends_on::text as ends_on,
+              link_role, function_name, is_open, status
+       from public.preview_join_link($1)`,
+      [t],
+    );
     if (!preview) throw new HttpError(404, "invalid_link");
     const [mem] = await tx.query<{ display_name: string; role: string }>(
       "select display_name, role from public.memberships where wedding_id = $1 and user_id = auth.uid() and status = 'active'",

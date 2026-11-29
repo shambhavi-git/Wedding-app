@@ -2,13 +2,13 @@
  * Original mandala motif built from rotated petals. Uses currentColor,
  * so it recolours with the theme. Decorative: hidden from screen readers.
  */
-export function Mandala({ className = "" }: { className?: string }) {
+export function Mandala({ className = "", style }: { className?: string; style?: React.CSSProperties }) {
   const outer = Array.from({ length: 16 }, (_, i) => i * 22.5);
   const inner = Array.from({ length: 12 }, (_, i) => i * 30);
   const dots = Array.from({ length: 32 }, (_, i) => i * 11.25);
 
   return (
-    <svg viewBox="-100 -100 200 200" className={className} aria-hidden="true" fill="none">
+    <svg viewBox="-100 -100 200 200" className={className} style={style} aria-hidden="true" fill="none">
       <g stroke="currentColor" strokeWidth="0.8">
         <circle r="96" />
         <circle r="90" strokeDasharray="1.5 3" />

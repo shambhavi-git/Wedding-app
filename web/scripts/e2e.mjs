@@ -1,0 +1,263 @@
+// End-to-end walkthrough of the real app on phone viewports, with screenshots.
+// Owner (Pixel 7) signs up, pays (test mode), curates; a guest (iPhone 13)
+// joins with the link, takes a photo, opens the gallery and shagun.
+// Requires a server in local mode. Usage: node scripts/e2e.mjs http://localhost:3100 screenshots
+import { chromium, devices } from "@playwright/test";
+import { mkdirSync, writeFileSync } from "node:fs";
+
+const [base = "http://localhost:3100", out = "screenshots"] = process.argv.slice(2);
+mkdirSync(out, { recursive: true });
+const errors = [];
+const browser = await chromium.launch();
+const shot = async (page, name, full = false) => {
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${out}/${name}.png`, fullPage: full });
+  console.log(`shot  ${name}`);
+};
+const watch = (page, who) => {
+  page.on("pageerror", (e) => errors.push(`${who} pageerror: ${e.message}`));
+  page.on("console", (m) => {
+    if (m.type() === "error" && !/favicon|Failed to load resource: the server responded with a status of 40[134]/.test(m.text())) errors.push(`${who} console: ${m.text()}`);
+  });
+};
+const step = (s) => console.log(`\n== ${s}`);
+
+// India time helpers for the "live now" function.
+const ist = (d) => new Date(d.getTime() + 5.5 * 3600e3).toISOString();
+const now = new Date();
+const today = ist(now).slice(0, 10);
+const startT = ist(new Date(now.getTime() - 3600e3)).slice(11, 16);
+const endT = ist(new Date(now.getTime() + 3 * 3600e3)).slice(11, 16);
+
+// ------------------------------------------------------------------ owner
+const ownerCtx = await browser.newContext({ ...devices["Pixel 7"] });
+const o = await ownerCtx.newPage();
+watch(o, "owner");
+
+step("landing");
+await o.goto(base);
+await shot(o, "01-landing-phone");
+await shot(o, "01-landing-phone-full", true);
+
+step("sign up");
+await o.getByRole("link", { name: "Begin your wedding" }).first().click();
+await o.getByLabel("Your full name").fill("Asha Sharma");
+await o.getByLabel("Email").fill("asha@example.com");
+await o.getByLabel("Mobile number").fill("98765 43210");
+await shot(o, "02-start-you");
+await o.getByRole("button", { name: "Send my code" }).click();
+await o.getByLabel("Your code").fill("123456");
+await shot(o, "03-start-code");
+await o.getByRole("button", { name: "Continue" }).click();
+
+step("couple");
+await o.getByLabel("First name").fill("Asha");
+await o.getByLabel("Second name").fill("Vikram");
+await o.getByLabel("First day").fill(today);
+await o.getByLabel("Last day").fill(today);
+await o.getByLabel("City").fill("Udaipur");
+await shot(o, "04-start-couple");
+await o.getByRole("button", { name: "Continue" }).click();
+
+step("pack + pay");
+await o.getByRole("radio", { name: /Utsav/ }).click();
+await shot(o, "05-start-pack");
+await o.getByRole("button", { name: /Continue ·/ }).click();
+await shot(o, "06-start-review");
+await o.getByRole("button", { name: /^Pay ₹/ }).click();
+await o.getByRole("button", { name: "Complete test payment" }).click();
+await o.waitForTimeout(1200);
+await shot(o, "07-celebration");
+await o.getByRole("button", { name: "Open my cockpit" }).click();
+await o.waitForURL(/\/admin/);
+await o.waitForTimeout(1500);
+await shot(o, "08-cockpit-home");
+const weddingId = o.url().match(/\/w\/([0-9a-f-]{36})/)[1];
+
+step("plan: add a function live now");
+await o.goto(`${base}/w/${weddingId}/admin/plan`);
+await o.getByRole("button", { name: "Add", exact: true }).first().click();
+await o.getByRole("dialog").getByLabel("Name").fill("Sangeet");
+await o.getByRole("dialog").getByLabel("Date").fill(today);
+await o.getByRole("dialog").getByLabel("Starts").fill(startT);
+await o.getByRole("button", { name: "Add and add details" }).click();
+await o.waitForURL(/\/plan\/[0-9a-f-]{36}/);
+await o.getByLabel("Ends").fill(endT);
+await o.getByRole("button", { name: "Add venue" }).click();
+await o.getByRole("dialog").getByLabel("Name").fill("City Palace");
+await o.getByRole("dialog").getByLabel("Address").fill("Old City, Udaipur");
+await o.getByRole("button", { name: "Save venue" }).click();
+await o.waitForTimeout(800);
+await o.getByLabel("Dress code").fill("Indo-western glam");
+await o.getByRole("button", { name: "Save", exact: true }).click();
+await o.waitForTimeout(800);
+await o.getByRole("button", { name: "Add a meal" }).click();
+await o.getByRole("dialog").getByRole("button", { name: "Dinner" }).click();
+await o.getByLabel("Dish 1").fill("Dal Baati Churma");
+await o.getByRole("button", { name: "Add a dish" }).click();
+await o.getByLabel("Dish 2").fill("Laal Maas");
+await o.getByRole("dialog").getByRole("button", { name: "Non-veg" }).nth(1).click();
+await o.getByRole("button", { name: "Save menu" }).click();
+await o.waitForTimeout(900);
+await shot(o, "09-function-editor", true);
+await o.goto(`${base}/w/${weddingId}/admin/plan`);
+await o.getByRole("button", { name: "Add", exact: true }).first().click();
+await o.getByRole("dialog").getByRole("button", { name: "Haldi" }).click();
+await o.getByRole("dialog").getByLabel("Date").fill(today);
+await o.getByRole("dialog").getByLabel("Starts").fill("10:00");
+await o.getByRole("button", { name: "Add and add details" }).click();
+await o.waitForURL(/\/plan\/[0-9a-f-]{36}/);
+await o.goto(`${base}/w/${weddingId}/admin/plan`);
+await o.waitForTimeout(800);
+await shot(o, "10-plan");
+
+step("details + shagun");
+await o.goto(`${base}/w/${weddingId}/admin/details`);
+await o.getByLabel("Family line").fill("Sharma & Rathore families");
+await o.getByLabel("Welcome note").fill("We can't wait to celebrate with you. Everything you need for the celebrations is right here.");
+await o.getByRole("button", { name: "Save", exact: true }).click();
+await o.waitForTimeout(700);
+await o.goto(`${base}/w/${weddingId}/admin/shagun`);
+await o.getByLabel("UPI ID").fill("asha.vikram@okaxis");
+await o.getByLabel("Name on the account").fill("Asha Sharma");
+await o.getByRole("button", { name: "Save", exact: true }).click();
+await o.waitForTimeout(700);
+await o.getByRole("button", { name: "Honeymoon" }).click();
+await o.getByLabel("Dream amount (₹)").fill("300000");
+await o.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+await o.waitForTimeout(900);
+await shot(o, "11-shagun-admin", true);
+
+step("sections + share");
+await o.goto(`${base}/w/${weddingId}/admin/sections`);
+await o.waitForTimeout(600);
+await shot(o, "12-sections", true);
+await o.goto(`${base}/w/${weddingId}/admin/share`);
+await o.waitForTimeout(1200);
+await shot(o, "13-share", true);
+const links = await o.evaluate(async (id) => (await (await fetch(`/api/w/${id}/links`)).json()).links, weddingId);
+const token = links.find((l) => l.role === "guest" && !l.function_id).token;
+
+step("team: co-owner invite");
+await o.goto(`${base}/w/${weddingId}/admin/team`);
+await o.getByRole("button", { name: /Invite a co-owner/ }).click();
+await o.waitForTimeout(600);
+await shot(o, "14-team-invite");
+
+// ------------------------------------------------------------------ guest
+step("guest joins");
+const guestCtx = await browser.newContext({ ...devices["iPhone 13"] });
+const g = await guestCtx.newPage();
+watch(g, "guest");
+await g.goto(`${base}/j/${token}`);
+await g.waitForTimeout(1200);
+await shot(g, "20-guest-invitation");
+await g.getByRole("radio", { name: "Ms" }).click();
+await g.getByLabel("Your name").fill("Shambhavi Jha");
+await g.getByRole("button", { name: "Enter the celebration" }).click();
+await g.waitForTimeout(2100);
+await shot(g, "21-guest-doors-opening");
+await g.waitForTimeout(1500);
+await shot(g, "22-guest-install");
+await g.getByRole("button", { name: "Maybe later" }).click();
+await g.waitForURL(new RegExp(`/w/${weddingId}$`));
+await g.waitForTimeout(1800);
+await shot(g, "23-guest-home");
+await shot(g, "23-guest-home-full", true);
+
+step("guest itinerary + function");
+await g.getByRole("link", { name: "Plan" }).click();
+await g.waitForTimeout(900);
+await shot(g, "24-guest-itinerary", true);
+await g.getByRole("link", { name: /Sangeet/ }).first().click();
+await g.waitForTimeout(900);
+await shot(g, "25-guest-function", true);
+
+step("guest camera upload");
+const jpeg = await g.evaluate(() => {
+  const c = document.createElement("canvas");
+  c.width = 1600;
+  c.height = 1200;
+  const x = c.getContext("2d");
+  const grd = x.createLinearGradient(0, 0, 1600, 1200);
+  grd.addColorStop(0, "#9b1b33");
+  grd.addColorStop(1, "#e3c07a");
+  x.fillStyle = grd;
+  x.fillRect(0, 0, 1600, 1200);
+  x.fillStyle = "#fffaf1";
+  x.font = "bold 120px serif";
+  x.fillText("Sangeet night", 380, 640);
+  return c.toDataURL("image/jpeg", 0.9).split(",")[1];
+});
+writeFileSync(`${out}/_test-photo.jpg`, Buffer.from(jpeg, "base64"));
+await g.getByRole("button", { name: "Camera" }).click();
+await g.waitForTimeout(500);
+await shot(g, "26-guest-camera-sheet");
+await g.locator("input[capture]").first().setInputFiles(`${out}/_test-photo.jpg`);
+await g.waitForTimeout(500);
+await shot(g, "27-guest-uploading");
+await g.waitForFunction(() => !document.body.innerText.includes("waiting to upload"), null, { timeout: 30000 });
+await g.goto(`${base}/w/${weddingId}/gallery`);
+await g.waitForSelector("img[alt^='Photo by']", { timeout: 15000 });
+await g.waitForTimeout(800);
+await shot(g, "28-guest-gallery");
+await g.locator("img[alt^='Photo by']").first().click();
+await g.waitForTimeout(900);
+await shot(g, "29-guest-lightbox");
+await g.getByRole("button", { name: "Close" }).first().click();
+
+step("guest shagun");
+await g.goto(`${base}/w/${weddingId}/shagun`);
+await g.waitForTimeout(1000);
+await shot(g, "30-guest-shagun", true);
+await g.getByRole("button", { name: /Contribute/ }).first().click();
+await g.waitForTimeout(500);
+await shot(g, "31-guest-shagun-amount");
+await g.keyboard.press("Escape");
+await g.evaluate(async (id) => {
+  await fetch(`/api/w/${id}/shagun/notes`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ amountPaise: 510100, message: "Wishing you a lifetime of love!" }) });
+}, weddingId);
+
+step("guest 'You'");
+await g.goto(`${base}/w/${weddingId}/me`);
+await g.waitForTimeout(800);
+await shot(g, "32-guest-me");
+
+// ------------------------------------------------------------------ owner sees guest activity
+step("owner sees guest, photo, shagun");
+await o.goto(`${base}/w/${weddingId}/admin/guests`);
+await o.waitForTimeout(1000);
+await shot(o, "40-owner-guests");
+await o.goto(`${base}/w/${weddingId}/admin/photos`);
+await o.waitForSelector("img[alt^='Photo by']", { timeout: 15000 });
+await shot(o, "41-owner-photos");
+await o.goto(`${base}/w/${weddingId}/admin/shagun`);
+await o.waitForTimeout(1000);
+await shot(o, "42-owner-shagun-received", true);
+await o.goto(`${base}/w/${weddingId}/admin`);
+await o.waitForTimeout(1500);
+await shot(o, "43-owner-cockpit-live", true);
+await o.goto(`${base}/w/${weddingId}/admin/activity`);
+await o.waitForTimeout(1000);
+await shot(o, "44-owner-activity");
+await o.goto(`${base}/w/${weddingId}/admin/invite`);
+await o.waitForTimeout(600);
+await shot(o, "45-owner-invite-reader");
+
+// ------------------------------------------------------------------ laptop
+step("laptop");
+const lap = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const l = await lap.newPage();
+watch(l, "laptop");
+await l.goto(base);
+await l.waitForTimeout(1500);
+await shot(l, "50-landing-laptop");
+await shot(l, "50-landing-laptop-full", true);
+await l.goto(`${base}/j/${token}`);
+await l.waitForTimeout(1500);
+await shot(l, "51-join-laptop-frame");
+
+await browser.close();
+console.log(errors.length ? `\nERRORS (${errors.length}):\n` + [...new Set(errors)].join("\n") : "\nNo page errors");
+console.log(`wedding ${weddingId}`);
+process.exit(errors.length ? 1 : 0);

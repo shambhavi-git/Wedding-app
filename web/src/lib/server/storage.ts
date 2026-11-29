@@ -54,7 +54,8 @@ export async function createUploadTarget(key: string, contentType: string): Prom
   }
   const res = await fetch(`${env.supabaseUrl()}/storage/v1/object/upload/sign/${BUCKET}/${encKey(key)}`, {
     method: "POST",
-    headers: sbHeaders({ "content-type": "application/json" }),
+    // Upsert: a retried upload of the same pending photo may overwrite itself.
+    headers: sbHeaders({ "content-type": "application/json", "x-upsert": "true" }),
     body: "{}",
     cache: "no-store",
   });
@@ -63,7 +64,7 @@ export async function createUploadTarget(key: string, contentType: string): Prom
   return {
     url: `${env.supabaseUrl()}/storage/v1${url}`,
     method: "PUT",
-    headers: { "content-type": contentType, "x-upsert": "false" },
+    headers: { "content-type": contentType, "x-upsert": "true" },
   };
 }
 

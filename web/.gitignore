@@ -46,3 +46,5 @@ next-env.d.ts
 
 # local backend data (embedded database, uploaded files)
 /.data
+/e2e-shots
+/server.log

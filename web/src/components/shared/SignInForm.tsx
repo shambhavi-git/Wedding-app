@@ -1,0 +1,148 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { api, friendly } from "@/lib/client/api";
+import { Field } from "@/components/ui/kit";
+import { IconMail } from "@/components/motifs/Icons";
+
+/**
+ * Host sign-in with a one-time code sent by email. Collects name and phone at
+ * sign-up (for the profile and payment receipts). Works for returning hosts too.
+ */
+export function SignInForm({ onDone, collectProfile = true, dark = false }: { onDone: () => void; collectProfile?: boolean; dark?: boolean }) {
+  const [step, setStep] = useState<"details" | "code">("details");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [hint, setHint] = useState<string | null>(null);
+  const [resendIn, setResendIn] = useState(0);
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
+
+  const e164 = (p: string) => {
+    const d = p.replace(/[^\d+]/g, "");
+    if (!d) return "";
+    if (d.startsWith("+")) return d;
+    if (d.length === 10) return "+91" + d;
+    if (d.length === 12 && d.startsWith("91")) return "+" + d;
+    return d;
+  };
+
+  async function send() {
+    setError(null);
+    if (collectProfile && name.trim().length < 2) return setError("Please enter your full name.");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return setError("Please enter a valid email address.");
+    if (collectProfile && phone && !/^\+[1-9]\d{6,14}$/.test(e164(phone))) return setError("Please enter a valid mobile number.");
+    setBusy(true);
+    try {
+      const r = await api<{ localCode?: string }>("/api/auth/otp", { body: { email: email.trim().toLowerCase() } });
+      setHint(r.localCode ? `Test mode: your code is ${r.localCode}` : null);
+      setStep("code");
+      setResendIn(45);
+    } catch (e) {
+      setError(friendly(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verify() {
+    setError(null);
+    if (!/^\d{6}$/.test(code)) return setError("Enter the 6-digit code from your email.");
+    setBusy(true);
+    try {
+      await api("/api/auth/verify", {
+        body: {
+          email: email.trim().toLowerCase(),
+          code,
+          profile: collectProfile ? { fullName: name.trim(), email: email.trim().toLowerCase(), phone: e164(phone) } : undefined,
+        },
+      });
+      onDone();
+    } catch (e) {
+      setError(friendly(e));
+      setBusy(false);
+    }
+  }
+
+  const label = dark ? "field-label !text-gold-light" : "field-label";
+  if (step === "code")
+    return (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void verify();
+        }}
+      >
+        <div className={`mb-5 flex items-start gap-3 rounded-2xl p-4 ${dark ? "bg-white/5 ring-1 ring-gold-light/25" : "bg-gold-pale/50 ring-1 ring-line-soft"}`}>
+          <IconMail className={`mt-0.5 h-5 w-5 flex-none ${dark ? "text-gold-light" : "text-gold-deep"}`} />
+          <p className="text-[15px]">
+            We&apos;ve sent a 6-digit code to <strong>{email}</strong>. It may take a minute - check Promotions or Spam too.
+          </p>
+        </div>
+        {hint && <p className="mb-3 rounded-xl bg-accent/10 px-3 py-2 text-sm text-accent">{hint}</p>}
+        <label className={label} htmlFor="otp">Your code</label>
+        <input
+          id="otp"
+          className="input input-otp"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          autoFocus
+        />
+        {error && <p className="mt-2 text-sm text-danger" role="alert">{error}</p>}
+        <button className="btn btn-primary btn-block mt-5" disabled={busy || code.length !== 6}>
+          {busy ? "Checking…" : "Continue"}
+        </button>
+        <div className="mt-4 flex justify-between text-sm">
+          <button type="button" className={dark ? "text-gold-light" : "text-primary"} onClick={() => setStep("details")}>
+            Change email
+          </button>
+          <button type="button" disabled={resendIn > 0 || busy} className={`${dark ? "text-gold-light" : "text-primary"} disabled:opacity-50`} onClick={() => void send()}>
+            {resendIn > 0 ? `Resend in ${resendIn}s` : "Resend code"}
+          </button>
+        </div>
+      </form>
+    );
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void send();
+      }}
+    >
+      {collectProfile && (
+        <Field label="Your full name">
+          {(id) => <input id={id} className="input" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Asha Sharma" />}
+        </Field>
+      )}
+      <Field label="Email" hint={collectProfile ? "We'll send your sign-in code here, and your receipt." : undefined}>
+        {(id) => <input id={id} className="input" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />}
+      </Field>
+      {collectProfile && (
+        <Field label="Mobile number" hint="For your receipt and if we need to reach you on the wedding days.">
+          {(id) => (
+            <div className="flex gap-2">
+              <span className="input flex !w-auto items-center px-4 text-ink-soft">+91</span>
+              <input id={id} className="input" type="tel" inputMode="tel" autoComplete="tel-national" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="98765 43210" />
+            </div>
+          )}
+        </Field>
+      )}
+      {error && <p className="mb-3 text-sm text-danger" role="alert">{error}</p>}
+      <button className="btn btn-primary btn-block mt-2" disabled={busy}>
+        {busy ? "Sending…" : "Send my code"}
+      </button>
+    </form>
+  );
+}

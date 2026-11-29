@@ -1,0 +1,106 @@
+"use client";
+
+/**
+ * Photo processing on the phone: decode (orientation applied), resize, and
+ * re-encode as JPEG. Re-encoding drops all metadata, including GPS location.
+ * Originals stay on the guest's phone; the gallery copy is high quality but
+ * light enough to upload on venue signal.
+ */
+const LONG_EDGE = 2560;
+const THUMB_EDGE = 480;
+
+export type Processed = { full: Blob; thumb: Blob; width: number; height: number };
+
+async function decode(file: Blob): Promise<ImageBitmap | HTMLImageElement> {
+  if ("createImageBitmap" in window) {
+    try {
+      return await createImageBitmap(file, { imageOrientation: "from-image" });
+    } catch {
+      /* some HEIC on older browsers: fall back to <img> */
+    }
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.decoding = "async";
+    img.src = url;
+    await img.decode();
+    return img;
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
+function draw(src: ImageBitmap | HTMLImageElement, edge: number, quality: number): Promise<{ blob: Blob; w: number; h: number }> {
+  const sw = "naturalWidth" in src ? src.naturalWidth : src.width;
+  const sh = "naturalHeight" in src ? src.naturalHeight : src.height;
+  const scale = Math.min(1, edge / Math.max(sw, sh));
+  const w = Math.max(1, Math.round(sw * scale));
+  const h = Math.max(1, Math.round(sh * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d")!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(src, 0, 0, w, h);
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve({ blob: b, w, h }) : reject(new Error("encode_failed"))), "image/jpeg", quality),
+  );
+}
+
+export async function processPhoto(file: Blob): Promise<Processed> {
+  const src = await decode(file);
+  const full = await draw(src, LONG_EDGE, 0.86);
+  const thumb = await draw(src, THUMB_EDGE, 0.78);
+  if ("close" in src) src.close();
+  return { full: full.blob, thumb: thumb.blob, width: full.w, height: full.h };
+}
+
+/**
+ * When a photo was taken: EXIF DateTimeOriginal for photos picked from the
+ * gallery (camera local time, read as India time); null if absent.
+ */
+export async function takenAt(file: Blob): Promise<Date | null> {
+  try {
+    const buf = new DataView(await file.slice(0, 256 * 1024).arrayBuffer());
+    if (buf.getUint16(0) !== 0xffd8) return null;
+    let off = 2;
+    while (off + 4 < buf.byteLength) {
+      const marker = buf.getUint16(off);
+      const len = buf.getUint16(off + 2);
+      if (marker === 0xffe1 && buf.getUint32(off + 4) === 0x45786966) return readExif(buf, off + 10);
+      if ((marker & 0xff00) !== 0xff00) break;
+      off += 2 + len;
+    }
+  } catch {
+    /* unreadable metadata is fine */
+  }
+  return null;
+}
+
+function readExif(v: DataView, tiff: number): Date | null {
+  const le = v.getUint16(tiff) === 0x4949;
+  const u16 = (o: number) => v.getUint16(o, le);
+  const u32 = (o: number) => v.getUint32(o, le);
+  const ifd = (start: number, tag: number) => {
+    const n = u16(start);
+    for (let i = 0; i < n; i++) {
+      const e = start + 2 + i * 12;
+      if (u16(e) === tag) return e;
+    }
+    return -1;
+  };
+  const ifd0 = tiff + u32(tiff + 4);
+  const exifPtr = ifd(ifd0, 0x8769);
+  if (exifPtr < 0) return null;
+  const exif = tiff + u32(exifPtr + 8);
+  const dto = ifd(exif, 0x9003);
+  if (dto < 0) return null;
+  const at = tiff + u32(dto + 8);
+  let s = "";
+  for (let i = 0; i < 19; i++) s += String.fromCharCode(v.getUint8(at + i));
+  const m = /^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(s);
+  if (!m) return null;
+  const d = new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}+05:30`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}

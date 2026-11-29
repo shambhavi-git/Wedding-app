@@ -33,12 +33,12 @@ export const POST = handle<{ id: string }>(async (req, p) => {
   const id = uuid.parse(p.id);
   const s = await requireSession();
   const b = await body(req, Schema);
-  await asUser(s, (tx) =>
-    tx.query(
+  const [row] = await asUser(s, (tx) =>
+    tx.query<{ id: string }>(
       `insert into public.shagun_notes (wedding_id, goal_id, giver_id, giver_name, amount_paise, message)
-       values ($1, $2::uuid, auth.uid(), '', $3, $4)`,
+       values ($1, $2::uuid, auth.uid(), '', $3, $4) returning id`,
       [id, b.goalId ?? null, b.amountPaise ?? null, b.message ?? null],
     ),
   );
-  return { ok: true };
+  return { ok: true, id: row.id };
 });
