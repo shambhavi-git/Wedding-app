@@ -78,7 +78,7 @@ export const PACKS: Pack[] = [
 
 export const EXTRA_GUESTS_BLOCK = 100;
 export const EXTRA_GUESTS_PRICE_PAISE = 149900;
-export const EXTRA_PHOTOS_BLOCK = 500;
+export const EXTRA_PHOTOS_BLOCK = 250;
 export const EXTRA_PHOTOS_PRICE_PAISE = 299900;
 
 export const packById = (id: string | null | undefined) => PACKS.find((p) => p.id === id) ?? null;
