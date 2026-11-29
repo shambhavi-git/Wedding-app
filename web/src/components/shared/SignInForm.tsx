@@ -20,6 +20,14 @@ export function SignInForm({ onDone, collectProfile = true, dark = false }: { on
   const [hint, setHint] = useState<string | null>(null);
   const [resendIn, setResendIn] = useState(0);
 
+  // Signed in through the email link in another tab: carry on here too.
+  useEffect(() => {
+    if (step !== "code") return;
+    const onStorage = (e: StorageEvent) => e.key === "jh:auth-done" && onDone();
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [step, onDone]);
+
   useEffect(() => {
     if (resendIn <= 0) return;
     const t = setTimeout(() => setResendIn((n) => n - 1), 1000);
@@ -42,6 +50,11 @@ export function SignInForm({ onDone, collectProfile = true, dark = false }: { on
     if (collectProfile && phone && !/^\+[1-9]\d{6,14}$/.test(e164(phone))) return setError("Please enter a valid mobile number.");
     setBusy(true);
     try {
+      try {
+        localStorage.setItem("jh:auth-return", window.location.pathname + window.location.search);
+        if (collectProfile) localStorage.setItem("jh:auth-profile", JSON.stringify({ fullName: name.trim(), email: email.trim().toLowerCase(), phone: e164(phone) }));
+        else localStorage.removeItem("jh:auth-profile");
+      } catch {}
       const r = await api<{ localCode?: string }>("/api/auth/otp", { body: { email: email.trim().toLowerCase() } });
       setHint(r.localCode ? `Test mode: your code is ${r.localCode}` : null);
       setStep("code");
@@ -84,7 +97,7 @@ export function SignInForm({ onDone, collectProfile = true, dark = false }: { on
         <div className={`mb-5 flex items-start gap-3 rounded-2xl p-4 ${dark ? "bg-white/5 ring-1 ring-gold-light/25" : "bg-gold-pale/50 ring-1 ring-line-soft"}`}>
           <IconMail className={`mt-0.5 h-5 w-5 flex-none ${dark ? "text-gold-light" : "text-gold-deep"}`} />
           <p className="text-[15px]">
-            We&apos;ve sent a 6-digit code to <strong>{email}</strong>. It may take a minute - check Promotions or Spam too.
+            We&apos;ve emailed <strong>{email}</strong>. Tap the sign-in link in it - or, if it shows a 6-digit code, type it below. It may take a minute; check Promotions or Spam too.
           </p>
         </div>
         {hint && <p className="mb-3 rounded-xl bg-accent/10 px-3 py-2 text-sm text-accent">{hint}</p>}

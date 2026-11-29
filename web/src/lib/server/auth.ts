@@ -166,10 +166,24 @@ async function localTokens(sub: string, extra: Record<string, unknown>): Promise
 
 export type OtpTarget = { email: string } | { phone: string };
 
-export async function sendOtp(target: OtpTarget) {
+/**
+ * Sends a sign-in email. With a custom email sender it carries a 6-digit code;
+ * with Supabase's default sender it carries a sign-in link that lands on
+ * /auth/callback. The app accepts both.
+ */
+export async function sendOtp(target: OtpTarget, redirectTo?: string) {
   if (backend() === "local") return { localCode: LOCAL_OTP };
-  await gotrue("/otp", { ...target, create_user: true });
+  const q = redirectTo ? `?redirect_to=${encodeURIComponent(redirectTo)}` : "";
+  await gotrue(`/otp${q}`, { ...target, create_user: true });
   return {};
+}
+
+/** Sign in with tokens from an email link (verified here before use). */
+export async function adoptTokens(access_token: string, refresh_token: string): Promise<Session> {
+  const p = await verify(access_token);
+  if (!p) throw new AuthError("Token has expired or is invalid");
+  await setTokens({ access_token, refresh_token });
+  return toSession(p);
 }
 
 export async function verifyOtp(target: OtpTarget, code: string): Promise<Session> {

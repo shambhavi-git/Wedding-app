@@ -10,5 +10,6 @@ const Schema = z.union([
 /** Send a one-time sign-in code to a host's email or phone. */
 export const POST = handle(async (req) => {
   const target = await body(req, Schema);
-  return { ok: true, ...(await sendOtp(target)) };
+  const origin = new URL(req.url).origin;
+  return { ok: true, ...(await sendOtp(target, `${origin}/auth/callback`)) };
 });
