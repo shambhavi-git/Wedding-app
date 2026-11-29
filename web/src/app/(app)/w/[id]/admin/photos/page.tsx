@@ -60,7 +60,13 @@ function Photos() {
         <button className="btn btn-sm btn-primary" onClick={() => setCamera(true)}><IconCamera className="h-4 w-4" /> Add</button>
       </div>
       <div className="mx-4 mt-3 empty:hidden"><UpsellCard /></div>
-      {b.wedding.photo_cap !== null && (
+      {b.wedding.status === "draft" && (
+        <div className="mx-4 mt-3 rounded-2xl bg-surface p-3 text-sm text-ink ring-1 ring-line-soft">
+          Not live yet - you can try the camera with up to {b.wedding.photo_cap ?? 50} test photos. Your photo space comes with your pack:
+          Rasm 200 · Utsav 500 · Shahi unlimited.
+        </div>
+      )}
+      {b.wedding.status !== "draft" && b.wedding.photo_cap !== null && (
         <div className="mx-4 mt-3 rounded-2xl bg-surface p-3 ring-1 ring-line-soft">
           <div className="flex items-center justify-between text-sm">
             <span className="text-ink">{b.wedding.photos_used} of {b.wedding.photo_cap} photos used</span>

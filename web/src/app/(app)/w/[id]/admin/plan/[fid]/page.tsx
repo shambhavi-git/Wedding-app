@@ -9,7 +9,7 @@ import { istIso, istParts } from "@/lib/client/format";
 import { VenueSheet } from "@/components/app/VenueSheet";
 import { MenuCard } from "@/components/app/MenuCard";
 import { BackHeader, Empty, Field, Sheet, useConfirm, useToast } from "@/components/ui/kit";
-import { IconCalendar, IconPlus, IconTrash, IconEdit, IconLock } from "@/components/motifs/Icons";
+import { IconCalendar, IconPlus, IconTrash, IconEdit, IconLock, IconMenu } from "@/components/motifs/Icons";
 
 const TAGS: { id: NonNullable<MenuItem["tag"]> | ""; label: string }[] = [
   { id: "", label: "—" }, { id: "veg", label: "Veg" }, { id: "nonveg", label: "Non-veg" }, { id: "jain", label: "Jain" },
@@ -36,6 +36,8 @@ export default function EditFunction() {
   const [busy, setBusy] = useState(false);
   const [venueSheet, setVenueSheet] = useState(false);
   const [menu, setMenu] = useState<Menu | null | undefined>(undefined);
+  const [askMenu, setAskMenu] = useState(false);
+  const [backAfterMenu, setBackAfterMenu] = useState(false);
 
   useEffect(() => {
     if (!f) return;
@@ -71,7 +73,12 @@ export default function EditFunction() {
         body: { name: name.trim(), startsAt, endsAt, venueId: venueId || null, dressCode: dress.trim() || null, notes: notes.trim() || null },
       });
       await b.refresh();
-      toast("Saved - guests see it straight away");
+      // Saved: close the editor. If this function has no menu yet, offer to add it now.
+      if (!b.menus.some((m) => m.function_id === fid)) setAskMenu(true);
+      else {
+        toast(`${name.trim()} saved`);
+        router.push(base);
+      }
     } catch (e) {
       toast(friendly(e), "error");
     } finally {
@@ -143,13 +150,34 @@ export default function EditFunction() {
         )}
       </div>
       <VenueSheet open={venueSheet} onClose={() => setVenueSheet(false)} onSaved={(id) => setVenueId(id)} />
-      <MenuSheet functionId={fid} menu={menu} onClose={() => setMenu(undefined)} />
+      <MenuSheet
+        functionId={fid}
+        menu={menu}
+        onClose={() => setMenu(undefined)}
+        onSaved={() => {
+          if (backAfterMenu) router.push(base);
+        }}
+      />
+      <Sheet open={askMenu} onClose={() => { setAskMenu(false); router.push(base); }}>
+        <div className="text-center">
+          <span className="glow-ring mx-auto grid h-20 w-20 place-items-center rounded-full bg-primary text-gold-light">
+            <IconMenu className="h-9 w-9" />
+          </span>
+          <p className="kicker mt-4">{f.name} is saved</p>
+          <h2 className="font-display text-[28px] font-semibold leading-tight text-primary">Add the menu for {f.name}?</h2>
+          <p className="mx-auto mt-1 max-w-xs text-ink-soft">Guests love knowing what&apos;s being served. It takes a minute - or come back to it any time from the itinerary.</p>
+          <button className="btn btn-gold btn-block mt-5" onClick={() => { setAskMenu(false); setBackAfterMenu(true); setMenu(null); }}>
+            <IconMenu className="h-5 w-5" /> Add the menu
+          </button>
+          <button className="btn btn-ghost btn-block mt-2" onClick={() => { setAskMenu(false); router.push(base); }}>Later</button>
+        </div>
+      </Sheet>
       {node}
     </main>
   );
 }
 
-function MenuSheet({ functionId, menu, onClose }: { functionId: string; menu: Menu | null | undefined; onClose: () => void }) {
+function MenuSheet({ functionId, menu, onClose, onSaved }: { functionId: string; menu: Menu | null | undefined; onClose: () => void; onSaved?: () => void }) {
   const b = useBundle();
   const toast = useToast();
   const [meal, setMeal] = useState("");
@@ -174,6 +202,7 @@ function MenuSheet({ functionId, menu, onClose }: { functionId: string; menu: Me
       await b.refresh();
       toast("Menu saved");
       onClose();
+      onSaved?.();
     } catch (e) {
       toast(friendly(e), "error");
     } finally {

@@ -272,9 +272,10 @@ r = await guest2("GET", `/api/w/${W}`);
 check("Ravi sees the invite", r.json.me.admin_invited === true, r.json.me);
 r = await guest2("POST", `/api/w/${W}/admin-invite`, { step: "accept" });
 check("cannot accept without confirming an email", r.status === 401, r.json);
-r = await guest2("POST", `/api/w/${W}/admin-invite`, { step: "email", email: "ravi@example.com" });
+const raviEmail = `ravi.${Date.now()}@example.com`;
+r = await guest2("POST", `/api/w/${W}/admin-invite`, { step: "email", email: raviEmail });
 check("Ravi asks for a code", r.status === 200 && r.json.localCode === "123456", r.json);
-r = await guest2("POST", `/api/w/${W}/admin-invite`, { step: "code", email: "ravi@example.com", code: "123456" });
+r = await guest2("POST", `/api/w/${W}/admin-invite`, { step: "code", email: raviEmail, code: "123456" });
 check("Ravi confirms and becomes admin", r.status === 200, r.json);
 r = await guest2("GET", `/api/w/${W}`);
 check("Ravi is a co-owner now", r.json.me?.role === "co_host" && r.json.me.admin_permissions.length === 6, r.json.me);
@@ -288,6 +289,20 @@ r = await owner("GET", "/api/founder");
 check("founder console loads", r.status === 200 && r.json.totals?.weddings >= 1 && r.json.weddings.length >= 1, r.json);
 r = await guest("GET", "/api/founder");
 check("guests cannot open the founder console", r.status === 401, r.json);
+
+// ---- Laptop -> phone: the QR signs the phone in once
+r = await owner("POST", "/api/auth/handoff", { next: `/w/${W}/admin` });
+check("laptop gets a one-time phone code", r.status === 200 && /\/h\/[0-9a-f-]{36}$/.test(r.json.url), r.json);
+const code = r.json.url.split("/h/")[1];
+const phone = jar();
+r = await phone("PUT", "/api/auth/handoff", { code });
+check("phone trades the code for a session", r.status === 200 && r.json.next === `/w/${W}/admin`, r.json);
+r = await phone("GET", `/api/w/${W}`);
+check("phone opens the cockpit as the owner", r.json.me?.role === "owner", r.json.me);
+r = await stranger("PUT", "/api/auth/handoff", { code });
+check("the code works only once", r.status === 410, r.json);
+r = await guest("POST", "/api/auth/handoff", { next: "/weddings" });
+check("guests cannot make phone codes", r.status === 401, r.json);
 
 // Strangers
 r = await stranger("GET", `/api/w/${W}`);

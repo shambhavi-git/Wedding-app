@@ -23,7 +23,9 @@ export const viewport: Viewport = {
   themeColor: THEME_COLOR,
   viewportFit: "cover",
   width: "device-width",
-  initialScale: 1,
+  // A little zoomed out (owner's request): more of each screen fits, so setting
+  // up the wedding needs less scrolling. Pinch-zoom still works.
+  initialScale: 0.88,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

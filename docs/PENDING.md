@@ -1,0 +1,34 @@
+# Pending
+
+What's left before launch, and who it's waiting on. Newest decisions at the top of each list.
+
+## Waiting on Shambhavi
+
+| # | What | Why it matters | How |
+|---|------|----------------|-----|
+| 1 | **Founder access** | Opens the founder console (`/founder`): all weddings, takings, photo removal requests, test resets. | Sign up on the site with your email, then from the `web` folder run `node scripts/make-founder.mjs <your email>` (or tell Claude to run it and approve). |
+| 2 | **Brevo account (free) - SMTP key** | Sign-in codes currently reach only you. Anyone else signing up as a buyer, or confirming an email to become an admin, gets no code. Free plan: 300 emails a day. | Create the account at brevo.com, add a sender email, copy the SMTP key, send it to Claude. |
+| 3 | **Mobile number sign-in (decision)** | You prefer phone OTP over email. Indian SMS needs a paid SMS sender (about ₹0.20 per code) and DLT registration with TRAI (needs a registered business, takes days). No free option exists. | Decide: keep email codes for now, or go ahead with an SMS sender once the business is registered. |
+| 4 | **Razorpay keys** | Real payments. Until then checkout is a clearly marked test payment. | When the application is approved: Key ID, Key Secret, Webhook Secret. Test payments switch off automatically. |
+| 5 | **Cloudflare account (free)** | Photos: Supabase's free plan holds 1 GB (about 1,000 photos across all weddings). Cloudflare R2's free tier holds 10 GB, with no charge for viewing or downloading. | Create a free Cloudflare account; Claude moves photo storage over. |
+| 6 | **Domain** | A proper address instead of wedding-app-plum-eight.vercel.app. | Buy the domain; Claude connects it. |
+| 7 | **Name check** | "Jharokha" is a working name pending a trademark check. | Check before marketing. |
+
+## Claude is building
+
+| # | What | Status |
+|---|------|--------|
+| 1 | Hindi version of the guest app | Next |
+| 2 | Move photo storage to Cloudflare R2 | Once item 5 above is ready |
+| 3 | Connect Brevo for sign-in emails | Once item 2 above is ready |
+| 4 | Turn off test payments at launch | Automatic once Razorpay keys are added |
+
+## Done recently
+
+- Laptop "open on your phone" QR now signs the phone in (one-time code, 3 minutes).
+- A signed-out phone goes to sign-in and comes back to the wedding.
+- Function editor: Save closes it and offers to add the menu; functions without a menu show a glowing "Add menu".
+- "Have the invitation?" upload option inside "Add a function".
+- App zoomed out 12% on phones and in the laptop frame.
+- Unpaid weddings explain the 50 test photos instead of showing them as the pack's space.
+- Chat, blessings, our story, rooms, hashtag and initials, make-admin, founder console (all live).

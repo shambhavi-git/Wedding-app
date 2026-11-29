@@ -72,6 +72,8 @@ const MESSAGES: Record<string, string> = {
   no_admin_invite: "This invitation to be an admin is no longer open. Please ask the couple's family.",
   already_verified: "Your email is already confirmed.",
   feature_locked: "This is part of a bigger pack.",
+  handoff_expired: "That code has already been used or has expired.",
+  handoff_failed: "We couldn't sign this phone in. Please sign in with your email.",
   test_mode_off: "Real payments are on, so test resets are switched off.",
   has_real_payments: "This wedding has real payments, so it can't be reset.",
   room_not_found: "That chat isn't available.",

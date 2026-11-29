@@ -265,3 +265,43 @@ export async function verifyEmailUpgrade(session: Session, email: string, code: 
   if (!p) throw new AuthError("auth_failed");
   return toSession(p);
 }
+
+// ---------------------------------------------------------------- laptop -> phone handoff
+
+/**
+ * Start a session for a host on this device, after the server has checked a
+ * one-time handoff code they created while signed in elsewhere. Production asks
+ * Supabase Auth for a sign-in link for their email and follows it server-side.
+ */
+export async function signInAsHost(userId: string, email: string | null): Promise<Session> {
+  if (backend() === "local") {
+    await setTokens(await localTokens(userId, { is_anonymous: false, email: email ?? undefined }));
+    return { sub: userId, is_anonymous: false, email };
+  }
+  if (!email) throw new AuthError("no_email_on_account");
+  const key = env.supabaseServiceKey();
+  const res = await fetch(`${env.supabaseUrl()}/auth/v1/admin/generate_link`, {
+    method: "POST",
+    headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify({ type: "magiclink", email }),
+    cache: "no-store",
+  });
+  const json = (await res.json().catch(() => ({}))) as { action_link?: string; hashed_token?: string; properties?: { hashed_token?: string } };
+  const hashed = json.hashed_token ?? json.properties?.hashed_token;
+  let pair: TokenPair | null = null;
+  if (res.ok && hashed) {
+    pair = await gotrue<TokenPair>("/verify", { type: "magiclink", token_hash: hashed }).catch(() => null);
+  }
+  if (!pair && json.action_link) {
+    const hop = await fetch(json.action_link, { redirect: "manual", cache: "no-store" });
+    const frag = new URLSearchParams((hop.headers.get("location") ?? "").split("#")[1] ?? "");
+    const at = frag.get("access_token");
+    const rt = frag.get("refresh_token");
+    if (at && rt) pair = { access_token: at, refresh_token: rt };
+  }
+  if (!pair) throw new AuthError("handoff_failed");
+  await setTokens(pair);
+  const p = await verify(pair.access_token);
+  if (!p || String(p.sub) !== userId) throw new AuthError("handoff_failed");
+  return toSession(p);
+}

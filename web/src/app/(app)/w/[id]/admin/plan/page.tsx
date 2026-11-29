@@ -94,7 +94,13 @@ export default function Plan() {
                       <p className="text-sm text-ink-soft">{f.starts_at ? `${dayLabel(f.starts_at)} · ${timeLabel(f.starts_at)}` : "Date and time to add"}</p>
                       <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-ink-faint">
                         <span className="flex items-center gap-1"><IconPin className="h-3.5 w-3.5" />{v?.name ?? "No venue"}</span>
-                        <span className="flex items-center gap-1"><IconMenu className="h-3.5 w-3.5" />{menus ? `${menus} menu${menus > 1 ? "s" : ""}` : "No menu"}</span>
+                        {menus ? (
+                          <span className="flex items-center gap-1"><IconMenu className="h-3.5 w-3.5" />{menus} menu{menus > 1 ? "s" : ""}</span>
+                        ) : editable ? (
+                          <span className="glow flex items-center gap-1 rounded-full bg-gold-pale px-2 py-0.5 font-semibold text-gold-deep ring-1 ring-gold/60"><IconMenu className="h-3.5 w-3.5" />Add menu</span>
+                        ) : (
+                          <span className="flex items-center gap-1"><IconMenu className="h-3.5 w-3.5" />No menu</span>
+                        )}
                         {f.visibility !== "all" && <span className="flex items-center gap-1 text-gold-deep"><IconLock className="h-3.5 w-3.5" />Private</span>}
                       </p>
                     </div>
@@ -136,6 +142,15 @@ export default function Plan() {
       </section>
 
       <Sheet open={adding} onClose={() => setAdding(false)} title="Add a function">
+        <Link href={`${base}/invite`} className="card-dark mb-4 flex items-center gap-3 p-4">
+          <IconCard className="h-7 w-7 flex-none text-gold-light" />
+          <span className="flex-1">
+            <span className="block font-display text-lg font-semibold text-primary-ink">Have the invitation?</span>
+            <span className="text-sm text-primary-ink/75">Upload it - card, photo, PDF or video - and we add every function, date, time and venue for you to check.</span>
+          </span>
+          <IconChevronRight className="h-5 w-5 flex-none text-gold-light" />
+        </Link>
+        <p className="kicker mb-2">Or add one yourself</p>
         <div className="no-scrollbar -mx-5 mb-4 flex gap-2 overflow-x-auto px-5">
           {SUGGESTIONS.filter((s) => !b.functions.some((f) => f.name === s)).map((s) => (
             <button key={s} className="chip" aria-pressed={name === s} onClick={() => setName(s)}>{s}</button>

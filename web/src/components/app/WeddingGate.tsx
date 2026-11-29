@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { useWedding } from "@/lib/client/wedding";
 import { friendly } from "@/lib/client/api";
 import { FullScreenLoader, Empty } from "@/components/ui/kit";
@@ -10,7 +11,14 @@ import { IconLock } from "@/components/motifs/Icons";
 /** Shows the wedding once it's loaded (from the phone cache or the server). */
 export function WeddingGate({ children }: { children: ReactNode }) {
   const { bundle, error, loading } = useWedding();
+  const router = useRouter();
+  const signedOut = !bundle && !loading && error?.status === 401;
+  // Not signed in on this device (e.g. opened from the laptop's QR): sign in, then come straight back.
+  useEffect(() => {
+    if (signedOut) router.replace(`/signin?next=${encodeURIComponent(window.location.pathname)}`);
+  }, [signedOut, router]);
   if (bundle) return <>{children}</>;
+  if (signedOut) return <FullScreenLoader label="Taking you to sign in…" />;
   if (loading) return <FullScreenLoader label="Opening the wedding…" />;
   return (
     <main className="paper flex min-h-dvh items-center justify-center px-5 sm:min-h-full">

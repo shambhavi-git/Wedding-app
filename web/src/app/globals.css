@@ -314,8 +314,11 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.5; }
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23e3c07a' stroke-opacity='.07' stroke-width='1'%3E%3Cpath d='M28 4c6 8 6 16 0 24-6-8-6-16 0-24zM28 28c6 8 6 16 0 24-6-8-6-16 0-24zM4 28c8-6 16-6 24 0-8 6-16 6-24 0zM28 28c8-6 16-6 24 0-8 6-16 6-24 0z'/%3E%3C/g%3E%3C/svg%3E");
   }
   .app-frame {
-    width: 410px;
-    height: min(880px, calc(100dvh - 48px));
+    /* Same 12% zoom-out as on phones: the frame keeps its size on screen and
+       shows more of the app inside it. */
+    zoom: 0.88;
+    width: 466px;
+    height: min(1000px, calc((100dvh - 48px) / 0.88));
     min-height: 0;
     border-radius: 46px;
     overflow: hidden;
@@ -396,6 +399,7 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.5; }
 .slow-spin { animation: slow-spin 140s linear infinite; }
 .flame { transform-origin: 50% 90%; animation: flicker 1.6s ease-in-out infinite; }
 .glow { animation: glow 3.5s ease-in-out infinite; }
+.glow-ring { animation: pulse-ring 1.8s ease-out infinite; }
 .pulse-ring { animation: pulse-ring 2s ease-out infinite; }
 .skeleton {
   background: linear-gradient(90deg, var(--surface-2), color-mix(in oklab, var(--gold-pale) 70%, var(--surface)), var(--surface-2));

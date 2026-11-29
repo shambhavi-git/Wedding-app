@@ -18,17 +18,17 @@ select is(
   (select array_agg(c.relname::text order by c.relname)
    from pg_class c join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and c.relkind in ('r', 'p')
-     and c.relname not in ('payment_events', 'platform_admins')  -- service-role only, intentionally no policies
+     and c.relname not in ('payment_events', 'platform_admins', 'handoffs')  -- service-role only, intentionally no policies
      and not exists (select 1 from pg_policy p where p.polrelid = c.oid)),
   null,
-  'every public table (except service-only payment_events, platform_admins) has at least one policy'
+  'every public table (except service-only payment_events, platform_admins, handoffs) has at least one policy'
 );
 
 select is(
   (select array_agg(c.relname::text order by c.relname)
    from pg_class c join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and c.relkind in ('r', 'p')
-     and c.relname not in ('weddings', 'payment_events', 'features', 'pack_features', 'host_profiles', 'platform_admins')
+     and c.relname not in ('weddings', 'payment_events', 'features', 'pack_features', 'host_profiles', 'platform_admins', 'handoffs')
      and not exists (
        select 1 from pg_attribute a
        where a.attrelid = c.oid and a.attname = 'wedding_id' and a.attnotnull and not a.attisdropped)),
