@@ -64,11 +64,19 @@ jobs:
       - run: node scripts/test-invite-parser.mjs
       - run: npm run build
       - name: No server secrets in client-reachable code
+        # Server modules (src/lib/server, src/app/api) import "server-only", so
+        # bundling them into the browser fails the build. Everything else must
+        # never name a server secret, and no secret may use a NEXT_PUBLIC_ name.
         run: |
-          if grep -rnE "service_role|SERVICE_ROLE|NEXT_PUBLIC_[A-Z_]*(SECRET|SERVICE|PRIVATE)" src; then
-            echo "::error::Server-only secret referenced in web/src. Keep service-role and R2 keys in server-only modules."
-            exit 1
+          if grep -rnE "service_role|SERVICE_ROLE|SECRET_KEY|POSTGRES_URL|DATABASE_URL|RAZORPAY_KEY_SECRET" src --exclude-dir=server --exclude-dir=api; then
+            echo "::error::Server-only secret referenced in client-reachable code."; exit 1
           fi
+          if grep -rnE "NEXT_PUBLIC_[A-Z_]*(SECRET|SERVICE|PRIVATE|PASSWORD)" src; then
+            echo "::error::A secret must never use a NEXT_PUBLIC_ name."; exit 1
+          fi
+          for f in $(grep -rlE "process\.env" src/lib/server src/app/api); do
+            case "$f" in src/app/api/*) ;; *) grep -q 'import "server-only"' "$f" || { echo "::error::$f reads env without server-only"; exit 1; } ;; esac
+          done
 
   # The whole product, end to end, on phone screens: owner signs up, pays
   # (test mode), curates; a guest joins, uploads a photo, opens shagun.
