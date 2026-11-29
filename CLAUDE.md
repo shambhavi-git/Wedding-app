@@ -64,8 +64,13 @@ Research (sourced): `research/01..05`.
 - Phase 0 done: `web/` app with theme tokens, mobile-only shell, motifs, design preview on
   fictional sample data (home, itinerary, menu, gallery, palace-door intro), manifest, icons.
   Build, typecheck, lint clean; screenshots checked on phone and laptop in both themes.
-- Next: Phase 1 design sign-off by the owner on a real phone, then Phase 2 (Supabase schema,
-  RLS, pgTAP isolation tests).
+- Phase 2 (2026-11-29, second session): Supabase schema + RLS + RPCs in `supabase/`, pgTAP
+  isolation suite (~1,800 tests, two weddings x every role x every table), run locally with
+  `cd tools/db-test && npm install && npm test` (PGlite, no Docker) and in GitHub Actions CI
+  (PGlite + real `supabase test db` + web typecheck/lint/build). See `supabase/README.md`.
+  Guests = Supabase anonymous sign-in + `join_wedding(token, name)`; hosts = phone OTP.
+- Next: owner's Phase 1 design sign-off on a real phone; owner creates Supabase projects
+  (Mumbai, Pro) so migrations can be pushed; then Phase 3 (host setup).
 - Naming research done (`research/05-naming.md`). Jharokha = MEDIUM risk: "JHAROKHA DESIGNS"
   registered in class 42 (software), "The Jharokha Sangam" app on both stores, jharokha.com
   registered (empty); jharokha.app did not resolve. Clearer options: Shaadmani, Lamhaat,
@@ -75,7 +80,6 @@ Research (sourced): `research/01..05`.
   Brand name lives only in `web/src/lib/brand.ts`.
 - Project location: C:\Users\ShambhaviJha\Jharokha (local, deliberately NOT on the
   OneDrive Desktop, which syncs to the owner's employer); a Desktop shortcut points here.
-- Pending: push to GitHub (the old workspace blocked `git push`).
 
 ## How to run
 

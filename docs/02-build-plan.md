@@ -13,8 +13,13 @@ Each phase ends with acceptance checks. Nothing moves on until they pass.
 - Add: Hindi text check, large-text mode, loading/empty/error states in the same style.
 - Check: owner sign-off; Lighthouse accessibility >= 95; smooth on a low-end Android device.
 
-## Phase 2 - Data and isolation
+## Phase 2 - Data and isolation (schema, RLS and tests done 2026-11-29; hosted projects pending)
 - Supabase projects (preview + prod, Mumbai), schema migrations, RLS on every table.
+- Done: `supabase/migrations`, pgTAP suite in `supabase/tests/database` (about 1,800 tests),
+  local runner `tools/db-test` (PGlite, no Docker), CI in `.github/workflows/ci.yml`.
+  Suite verified to fail when a policy, scope check or RLS flag is removed.
+- Pending (owner's accounts): create the hosted preview + production projects, enable
+  anonymous sign-ins and phone auth, `supabase db push`.
 - pgTAP test suite: two weddings x roles (owner, co-host, guest in group A, guest not in
   group A, guest who joined via a function-only link, removed guest, guest holding a
   reset/expired link, anonymous). Every role is tested against every table.

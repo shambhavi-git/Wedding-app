@@ -52,18 +52,24 @@ rejects a row that points at another wedding.
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `weddings` | id, slug, theme, pack_id, status, starts_on, ends_on, purge_after | status: draft / active / archived |
+| `weddings` | id, title, theme, pack_id, guest_cap, status, starts_on, ends_on, purge_after | status: draft / active / archived; pack, cap, status and purge date change only from server code |
 | `functions` | (wedding_id, id), name, starts_at, ends_at, venue_id, dress_code, visibility | visibility: all guests or listed groups |
 | `venues` | (wedding_id, id), name, address, map_url | |
 | `menus` | (wedding_id, id), function_id, meal, items jsonb, sort | |
 | `guest_groups` | (wedding_id, id), name | e.g. "Family", "Bride's friends" |
-| `memberships` | (wedding_id, user_id), role, group_ids, joined_via_link_id, status | role: owner / co_host / guest / photographer; status: active / removed |
-| `join_links` | (wedding_id, id), function_id (null = whole wedding), token_hash, valid_from, valid_until, revoked_at | shareable link/QR; hash stored, never the token; reset = revoke + new row |
+| `function_groups` | (wedding_id, function_id, group_id) | groups that may see a `groups`-visibility function |
+| `memberships` | (wedding_id, user_id), role, display_name, phone, scope, joined_via_link_id, status | role: owner / co_host / guest / photographer; scope: wedding / functions (joined only via function links); status: active / removed |
+| `membership_groups` | (wedding_id, user_id, group_id) | replaces a `group_ids` array so every link is a composite FK |
+| `function_access` | (wedding_id, function_id, user_id), via_link_id | granted by joining with a function link, or by a host |
+| `join_links` | (wedding_id, id), function_id (null = whole wedding), token, valid_from, valid_until, revoked_at | shareable link/QR; readable by hosts only; one active link per wedding/function; reset = revoke + new row |
 | `media` | (wedding_id, id), function_id, uploader_id, r2_key, thumb_key, width, height, taken_at, status, hidden_by | status: pending / live / rejected / deleted |
+| `media_reports` | (wedding_id, id), media_id, reporter_id, reason, resolved_at | guest reports for takedown (IT Rules) |
 | `orders` | (wedding_id, id), pack_id, razorpay_order_id, amount_paise, status | |
 | `payment_events` | razorpay_event_id PK, payload, processed_at | idempotency for webhooks |
 | `audit_log` | wedding_id, actor_id, action, target, at | host and admin actions |
 | `parse_jobs` | (wedding_id, id), file_key, result jsonb, confidence jsonb, confirmed_at | AI invite parsing |
+
+Schema, policies and tests: `supabase/` (see `supabase/README.md`).
 
 Access rule (RLS), in one line: a user may read rows of wedding W only if they have an active
 membership in W, and for function-scoped rows only if the function is visible to their groups.
@@ -175,3 +181,5 @@ Estimated platform cost: about $85/month for pilots, about $150/month at paid la
 | Venue QR / link | Open access vs approval | **Open: scan and join instantly, no approval** (owner decision) | Zero friction at the function matters most; risk of forwarded links handled by link reset, guest removal, per-function links and optional link window |
 | Video | Include vs exclude | Excluded at launch | Cost and complexity; revisit with pilot feedback |
 | Exchange rate in cost models | INR 88 vs 94 per USD | Use INR 94 (conservative) | Higher cost assumption is safer for pricing |
+| Join-link token storage | Store only a hash vs store the token | Store the token, readable only by the wedding's hosts (RLS) | Hosts must re-display the same QR at the venue from any phone; with hash-only storage the QR could only be shown once. The token is not a secret from wedding guests anyway (it is printed on the QR); it is never readable by guests or other weddings, and reset replaces it |
+| Guest sessions | Custom signed links vs Supabase anonymous sign-in | Anonymous sign-in, then `join_wedding(token, name)` | Gives every guest a real `auth.uid()` so the same RLS policies cover guests and hosts; long-lived refresh tokens; no OTP |

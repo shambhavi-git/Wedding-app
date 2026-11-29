@@ -1,0 +1,27 @@
+# Supabase CLI config for local development and CI (`supabase start`, `supabase test db`).
+# Hosted projects (preview + production, Mumbai region) are configured in the dashboard.
+project_id = "jharokha"
+
+[db]
+port = 54322
+major_version = 17
+
+[api]
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+
+[auth]
+site_url = "http://localhost:3000"
+# Guests join with just their name: the app signs them in anonymously, then calls
+# public.join_wedding(token, name). Hosts sign in with phone OTP.
+enable_anonymous_sign_ins = true
+
+[studio]
+enabled = false
+
+[inbucket]
+enabled = false
+
+[analytics]
+enabled = false
