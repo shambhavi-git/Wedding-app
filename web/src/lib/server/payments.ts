@@ -1,0 +1,141 @@
+import "server-only";
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { env, razorpayEnabled } from "./env";
+import { asService, asUser, type Tx } from "./db";
+import type { Session } from "./auth";
+import { EXTRA_GUESTS_BLOCK, EXTRA_GUESTS_PRICE_PAISE, packById, packRank, type PackId } from "@/lib/packs";
+import { HttpError } from "./http";
+
+/**
+ * Checkout. The server computes every amount from lib/packs.ts; the client
+ * only says which pack and how many extra guest blocks. A pack unlocks only
+ * after the payment is verified (signature) or confirmed by Razorpay's webhook.
+ *
+ *  - purchase: first payment for a draft wedding
+ *  - upgrade : move to a bigger pack; pays the difference
+ *  - guests  : extra blocks of 100 guests
+ */
+export type Quote = { kind: "purchase" | "upgrade" | "guests"; packId: PackId; extraGuestBlocks: number; amountPaise: number };
+
+export async function quote(tx: Tx, weddingId: string, packId: PackId, extraGuestBlocks: number): Promise<Quote> {
+  const pack = packById(packId);
+  if (!pack) throw new HttpError(400, "invalid_pack");
+  const [w] = await tx.query<{ status: string; pack_id: string | null; extra: number }>(
+    `select status, pack_id,
+            coalesce((select sum(extra_guest_blocks)::int from public.orders o
+                      where o.wedding_id = w.id and o.status = 'paid'), 0) as extra
+     from public.weddings w where id = $1`,
+    [weddingId],
+  );
+  if (!w) throw new HttpError(404, "not_found");
+  const current = packById(w.pack_id);
+  if (!current || w.status === "draft") {
+    return { kind: "purchase", packId, extraGuestBlocks, amountPaise: pack.pricePaise + extraGuestBlocks * EXTRA_GUESTS_PRICE_PAISE };
+  }
+  if (packRank(packId) > packRank(current.id)) {
+    return {
+      kind: "upgrade",
+      packId,
+      extraGuestBlocks,
+      amountPaise: pack.pricePaise - current.pricePaise + extraGuestBlocks * EXTRA_GUESTS_PRICE_PAISE,
+    };
+  }
+  if (extraGuestBlocks < 1) throw new HttpError(400, "nothing_to_buy");
+  return { kind: "guests", packId: current.id, extraGuestBlocks, amountPaise: extraGuestBlocks * EXTRA_GUESTS_PRICE_PAISE };
+}
+
+export async function createOrder(session: Session, weddingId: string, packId: PackId, extraGuestBlocks: number) {
+  // The buyer must hold the billing permission (owner always does).
+  const allowed = await asUser(session, async (tx) => {
+    const [r] = await tx.query<{ ok: boolean }>("select private.can($1, 'billing') as ok", [weddingId]);
+    return r?.ok;
+  });
+  if (!allowed) throw new HttpError(403, "not_allowed");
+
+  return asService(async (tx) => {
+    const q = await quote(tx, weddingId, packId, extraGuestBlocks);
+    const [order] = await tx.query<{ id: string }>(
+      `insert into public.orders (wedding_id, pack_id, amount_paise, status, created_by, kind, extra_guest_blocks)
+       values ($1, $2, $3, 'created', $4, $5, $6) returning id`,
+      [weddingId, q.packId, q.amountPaise, session.sub, q.kind, q.extraGuestBlocks],
+    );
+    if (razorpayEnabled()) {
+      const res = await fetch("https://api.razorpay.com/v1/orders", {
+        method: "POST",
+        headers: {
+          authorization: "Basic " + Buffer.from(`${env.razorpayKeyId()}:${env.razorpayKeySecret()}`).toString("base64"),
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          amount: q.amountPaise,
+          currency: "INR",
+          receipt: order.id,
+          notes: { wedding_id: weddingId, order_id: order.id, kind: q.kind },
+        }),
+        cache: "no-store",
+      });
+      if (!res.ok) throw new HttpError(502, "payment_provider_error");
+      const rz = (await res.json()) as { id: string };
+      await tx.query("update public.orders set razorpay_order_id = $2 where wedding_id = $1 and id = $3", [weddingId, rz.id, order.id]);
+      return { orderId: order.id, provider: "razorpay" as const, razorpayOrderId: rz.id, keyId: env.razorpayKeyId(), ...q };
+    }
+    if (env.demoPayments()) return { orderId: order.id, provider: "demo" as const, ...q };
+    throw new HttpError(503, "payments_not_configured");
+  });
+}
+
+/** Mark an order paid and unlock what it bought. Idempotent. */
+export async function markPaid(tx: Tx, where: { orderId?: string; razorpayOrderId?: string }, paymentId: string | null) {
+  const [o] = await tx.query<{ wedding_id: string; id: string; status: string; pack_id: PackId; extra_guest_blocks: number }>(
+    `select wedding_id, id, status, pack_id, extra_guest_blocks from public.orders
+     where ($1::uuid is not null and id = $1::uuid) or ($2::text is not null and razorpay_order_id = $2::text)
+     for update`,
+    [where.orderId ?? null, where.razorpayOrderId ?? null],
+  );
+  if (!o) throw new HttpError(404, "order_not_found");
+  if (o.status === "paid") return o.wedding_id;
+  await tx.query(
+    "update public.orders set status = 'paid', paid_at = now(), razorpay_payment_id = coalesce($3, razorpay_payment_id) where wedding_id = $1 and id = $2",
+    [o.wedding_id, o.id, paymentId],
+  );
+  const [w] = await tx.query<{ pack_id: string | null }>("select pack_id from public.weddings where id = $1", [o.wedding_id]);
+  const best = packRank(o.pack_id) > packRank(w.pack_id) ? o.pack_id : (w.pack_id as PackId);
+  const pack = packById(best)!;
+  const [{ blocks }] = await tx.query<{ blocks: number }>(
+    "select coalesce(sum(extra_guest_blocks), 0)::int as blocks from public.orders where wedding_id = $1 and status = 'paid'",
+    [o.wedding_id],
+  );
+  await tx.query(
+    `update public.weddings
+     set status = case when status = 'archived' then status else 'active' end,
+         pack_id = $2, guest_cap = $3,
+         purge_after = coalesce(purge_after, coalesce(ends_on, current_date) + 365)
+     where id = $1`,
+    [o.wedding_id, best, pack.guests + blocks * EXTRA_GUESTS_BLOCK],
+  );
+  await tx.query(
+    "insert into public.audit_log (wedding_id, actor_id, action, target) values ($1, null, 'order.paid', $2)",
+    [o.wedding_id, JSON.stringify({ order_id: o.id, pack_id: o.pack_id, payment_id: paymentId })],
+  );
+  return o.wedding_id;
+}
+
+export function verifyCheckoutSignature(razorpayOrderId: string, paymentId: string, signature: string) {
+  const secret = env.razorpayKeySecret();
+  if (!secret) return false;
+  const want = createHmac("sha256", secret).update(`${razorpayOrderId}|${paymentId}`).digest("hex");
+  return safeEq(want, signature);
+}
+
+export function verifyWebhookSignature(raw: string, signature: string) {
+  const secret = env.razorpayWebhookSecret();
+  if (!secret) return false;
+  const want = createHmac("sha256", secret).update(raw).digest("hex");
+  return safeEq(want, signature);
+}
+
+function safeEq(a: string, b: string) {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b ?? "");
+  return x.length === y.length && timingSafeEqual(x, y);
+}

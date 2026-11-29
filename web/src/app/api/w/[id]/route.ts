@@ -1,0 +1,99 @@
+import { z } from "zod";
+import { asUser } from "@/lib/server/db";
+import { HttpError, body, handle, requireSession, uuid } from "@/lib/server/http";
+
+/**
+ * Everything the app needs to render one wedding for the current person.
+ * The database decides what each person may see (functions visible to their
+ * groups, sections switched on, admin-only data), so the same call serves the
+ * guest app and the admin cockpit. The client caches it for offline use.
+ */
+export const GET = handle<{ id: string }>(async (_req, { id }) => {
+  uuid.parse(id);
+  const s = await requireSession();
+  return asUser(s, async (tx) => {
+    const [me] = await tx.query(
+      "select role, display_name, scope, admin_permissions, status from public.memberships where wedding_id = $1 and user_id = auth.uid() and status = 'active'",
+      [id],
+    );
+    if (!me) throw new HttpError(404, "not_member");
+    const [wedding] = await tx.query(
+      `select id, title, couple_one, couple_two, city, starts_on::text, ends_on::text, status, pack_id,
+              guest_cap, welcome_note, family_line
+       from public.weddings where id = $1`,
+      [id],
+    );
+    const features = await tx.query("select * from public.get_wedding_features($1)", [id]);
+    const functions = await tx.query(
+      `select id, name, starts_at, ends_at, venue_id, dress_code, visibility, sort, notes
+       from public.functions where wedding_id = $1 order by starts_at nulls last, sort, name`,
+      [id],
+    );
+    const venues = await tx.query(
+      "select id, name, address, map_url, notes from public.venues where wedding_id = $1 order by name",
+      [id],
+    );
+    const menus = await tx.query(
+      "select id, function_id, meal, items, sort from public.menus where wedding_id = $1 order by sort, meal",
+      [id],
+    );
+    const [shagun] = await tx.query(
+      "select upi_id, payee_name, note from public.shagun_settings where wedding_id = $1",
+      [id],
+    );
+    const goals = await tx.query(
+      `select id, title, description, icon, target_paise::float8 as target_paise,
+              array(select x::float8 from unnest(suggested_paise) x) as suggested_paise, sort
+       from public.shagun_goals where wedding_id = $1 order by sort, created_at`,
+      [id],
+    );
+    return { wedding, me, features, functions, venues, menus, shagun: shagun ?? null, goals, fetchedAt: new Date().toISOString() };
+  });
+});
+
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional();
+const Patch = z.object({
+  coupleOne: z.string().trim().min(1).max(60).optional(),
+  coupleTwo: z.string().trim().min(1).max(60).optional(),
+  city: z.string().trim().max(80).nullable().optional(),
+  startsOn: date,
+  endsOn: date,
+  welcomeNote: z.string().trim().max(600).nullable().optional(),
+  familyLine: z.string().trim().max(160).nullable().optional(),
+});
+
+/** Edit the wedding's details (needs the "setup" control). */
+export const PATCH = handle<{ id: string }>(async (req, { id }) => {
+  uuid.parse(id);
+  const s = await requireSession();
+  const b = await body(req, Patch);
+  const cols: Record<string, unknown> = {
+    couple_one: b.coupleOne,
+    couple_two: b.coupleTwo,
+    city: b.city,
+    starts_on: b.startsOn,
+    ends_on: b.endsOn,
+    welcome_note: b.welcomeNote,
+    family_line: b.familyLine,
+  };
+  const sets: string[] = [];
+  const vals: unknown[] = [id];
+  for (const [k, v] of Object.entries(cols)) {
+    if (v === undefined) continue;
+    vals.push(v === "" ? null : v);
+    sets.push(`${k} = $${vals.length}`);
+  }
+  if (!sets.length) return { ok: true };
+  const n = await asUser(s, async (tx) => {
+    const rows = await tx.query(`update public.weddings set ${sets.join(", ")} where id = $1 returning id`, vals);
+    if (rows.length && (b.coupleOne || b.coupleTwo)) {
+      await tx.query(
+        "update public.weddings set title = coalesce(couple_one, '') || ' & ' || coalesce(couple_two, '') where id = $1",
+        [id],
+      );
+    }
+    return rows.length;
+  });
+  if (!n) throw new HttpError(403, "not_allowed");
+  return { ok: true };
+});

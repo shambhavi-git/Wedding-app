@@ -1,0 +1,210 @@
+import "server-only";
+import { cookies } from "next/headers";
+import { SignJWT, createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
+import { backend, env } from "./env";
+import { localEnsureUser, localFindUser, type Claims } from "./db";
+
+/**
+ * Sessions live in two httpOnly cookies (access + refresh token), so the
+ * browser never holds a token script can read. Production tokens come from
+ * Supabase Auth (email/phone OTP for hosts, anonymous sign-in for guests); local
+ * mode issues equivalent tokens itself.
+ */
+const AT = "jh_at";
+const RT = "jh_rt";
+const YEAR = 60 * 60 * 24 * 400;
+
+export type Session = Claims & { email?: string | null; phone?: string | null };
+
+type TokenPair = { access_token: string; refresh_token: string };
+
+const cookieOpts = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+  path: "/",
+  maxAge: YEAR,
+};
+
+async function setTokens(t: TokenPair) {
+  const c = await cookies();
+  c.set(AT, t.access_token, cookieOpts);
+  c.set(RT, t.refresh_token, cookieOpts);
+}
+
+export async function signOut() {
+  const c = await cookies();
+  c.delete(AT);
+  c.delete(RT);
+}
+
+// ---------------------------------------------------------------- verification
+
+let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
+const localKey = () => new TextEncoder().encode(env.localSecret());
+
+async function verify(token: string): Promise<JWTPayload | null> {
+  try {
+    if (backend() === "local") return (await jwtVerify(token, localKey())).payload;
+    const secret = env.supabaseJwtSecret();
+    if (secret) {
+      try {
+        return (await jwtVerify(token, new TextEncoder().encode(secret))).payload;
+      } catch {
+        /* fall through to JWKS (asymmetric signing keys) */
+      }
+    }
+    jwks ??= createRemoteJWKSet(new URL(`${env.supabaseUrl()}/auth/v1/.well-known/jwks.json`));
+    return (await jwtVerify(token, jwks)).payload;
+  } catch {
+    return null;
+  }
+}
+
+function toSession(p: JWTPayload): Session {
+  return {
+    sub: String(p.sub),
+    is_anonymous: Boolean((p as Record<string, unknown>).is_anonymous),
+    email: (p as Record<string, unknown>).email as string | undefined,
+    phone: (p as Record<string, unknown>).phone as string | undefined,
+  };
+}
+
+/**
+ * The current session, refreshing the access token when it has expired.
+ * Call from Route Handlers / Server Functions (refreshing sets cookies).
+ */
+export async function getSession(): Promise<Session | null> {
+  if (backend() === "unconfigured") return null;
+  const c = await cookies();
+  const at = c.get(AT)?.value;
+  if (at) {
+    const p = await verify(at);
+    if (p) return toSession(p);
+  }
+  const rt = c.get(RT)?.value;
+  if (!rt) return null;
+  const pair = await refresh(rt);
+  if (!pair) return null;
+  try {
+    await setTokens(pair);
+  } catch {
+    /* read-only context; the next mutation will refresh */
+  }
+  const p = await verify(pair.access_token);
+  return p ? toSession(p) : null;
+}
+
+// ---------------------------------------------------------------- Supabase Auth (GoTrue REST)
+
+async function gotrue<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${env.supabaseUrl()}/auth/v1${path}`, {
+    method: "POST",
+    headers: { apikey: env.supabaseAnonKey(), "content-type": "application/json" },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok) {
+    const msg = String(json.msg ?? json.error_description ?? json.message ?? "auth_failed");
+    throw new AuthError(msg, res.status);
+  }
+  return json as T;
+}
+
+export class AuthError extends Error {
+  constructor(message: string, public status = 400) {
+    super(message);
+  }
+}
+
+async function refresh(rt: string): Promise<TokenPair | null> {
+  if (backend() === "local") {
+    try {
+      const { payload } = await jwtVerify(rt, localKey());
+      if (payload.typ !== "refresh") return null;
+      return localTokens(String(payload.sub), payload as Record<string, unknown>);
+    } catch {
+      return null;
+    }
+  }
+  try {
+    return await gotrue<TokenPair>("/token?grant_type=refresh_token", { refresh_token: rt });
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------- local tokens
+
+/** Local mode accepts this code for every sign-in; the screen says so. */
+export const LOCAL_OTP = "123456";
+
+async function localTokens(sub: string, extra: Record<string, unknown>): Promise<TokenPair> {
+  const claims = {
+    is_anonymous: Boolean(extra.is_anonymous),
+    email: (extra.email as string) ?? undefined,
+    phone: (extra.phone as string) ?? undefined,
+    role: "authenticated",
+  };
+  const access_token = await new SignJWT(claims)
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(sub)
+    .setIssuedAt()
+    .setExpirationTime("1h")
+    .sign(localKey());
+  const refresh_token = await new SignJWT({ ...claims, typ: "refresh" })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(sub)
+    .setIssuedAt()
+    .setExpirationTime("400d")
+    .sign(localKey());
+  return { access_token, refresh_token };
+}
+
+// ---------------------------------------------------------------- public API
+
+export type OtpTarget = { email: string } | { phone: string };
+
+export async function sendOtp(target: OtpTarget) {
+  if (backend() === "local") return { localCode: LOCAL_OTP };
+  await gotrue("/otp", { ...target, create_user: true });
+  return {};
+}
+
+export async function verifyOtp(target: OtpTarget, code: string): Promise<Session> {
+  if (backend() === "local") {
+    if (code !== LOCAL_OTP) throw new AuthError("Token has expired or is invalid");
+    const id = (await localFindUser(target)) ?? crypto.randomUUID();
+    await localEnsureUser(id, { ...target, anonymous: false });
+    const pair = await localTokens(id, { ...target, is_anonymous: false });
+    await setTokens(pair);
+    return { sub: id, is_anonymous: false, ...target };
+  }
+  const body = "email" in target ? { type: "email", email: target.email, token: code } : { type: "sms", phone: target.phone, token: code };
+  const pair = await gotrue<TokenPair>("/verify", body);
+  await setTokens(pair);
+  const p = await verify(pair.access_token);
+  if (!p) throw new AuthError("auth_failed");
+  return toSession(p);
+}
+
+/** Guests: a real (anonymous) user, so database policies treat them like anyone else. */
+export async function signInAnonymously(): Promise<Session> {
+  if (backend() === "local") {
+    const id = crypto.randomUUID();
+    await localEnsureUser(id, { anonymous: true });
+    await setTokens(await localTokens(id, { is_anonymous: true }));
+    return { sub: id, is_anonymous: true };
+  }
+  const pair = await gotrue<TokenPair>("/signup", { data: {} });
+  await setTokens(pair);
+  const p = await verify(pair.access_token);
+  if (!p) throw new AuthError("auth_failed");
+  return toSession(p);
+}
+
+/** Existing session, or a fresh anonymous one (guests opening a link). */
+export async function sessionOrAnonymous(): Promise<Session> {
+  return (await getSession()) ?? (await signInAnonymously());
+}

@@ -574,8 +574,10 @@ create policy venues_delete on public.venues for delete to authenticated
   using (private.can(wedding_id, 'setup'));
 
 -- functions
+-- Hosts are checked first: right after an insert, the new row is not yet
+-- visible to can_see_function's own lookup (INSERT ... RETURNING).
 create policy functions_select on public.functions for select to authenticated
-  using (private.can_see_function(wedding_id, id));
+  using (private.is_host(wedding_id) or private.can_see_function(wedding_id, id));
 create policy functions_insert on public.functions for insert to authenticated
   with check (private.can(wedding_id, 'setup'));
 create policy functions_update on public.functions for update to authenticated

@@ -1,0 +1,9 @@
+import { backend, env, razorpayEnabled } from "@/lib/server/env";
+import { handle } from "@/lib/server/http";
+
+/** What the client needs to know about this deployment. No secrets. */
+export const GET = handle(async () => ({
+  backend: backend(),
+  payments: razorpayEnabled() ? "razorpay" : env.demoPayments() ? "demo" : "none",
+  localCodeHint: backend() === "local",
+}));

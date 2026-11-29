@@ -43,3 +43,6 @@ next-env.d.ts
 # design screenshots (local only)
 /screenshots
 /test-results
+
+# local backend data (embedded database, uploaded files)
+/.data

@@ -28,7 +28,7 @@ select is(
   (select array_agg(c.relname::text order by c.relname)
    from pg_class c join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and c.relkind in ('r', 'p')
-     and c.relname not in ('weddings', 'payment_events', 'features', 'pack_features')
+     and c.relname not in ('weddings', 'payment_events', 'features', 'pack_features', 'host_profiles')
      and not exists (
        select 1 from pg_attribute a
        where a.attrelid = c.oid and a.attname = 'wedding_id' and a.attnotnull and not a.attisdropped)),
