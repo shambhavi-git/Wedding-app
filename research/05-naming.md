@@ -2,6 +2,15 @@
 
 Date of checks: 2026-11-29. Product: premium guest-facing wedding PWA (itinerary, menus, live photo gallery per function), sold in India across all communities.
 
+## Verdict on "Jharokha": usable with caution (medium risk), not clearly free
+
+- **No wedding app or wedding brand called Jharokha was found**, and nothing in our category uses it.
+- **Trademark (QuickCompany mirror only, NOT the official IP India search):** **JHAROKHA DESIGNS is registered in class 42 (no. 5830658)**, the class for online software services. QuickCompany shows only 3 results for "jharokha" in class 42 ([search](https://www.quickcompany.in/trademarks/search?q=jharokha&classes=42)). A plain JHAROKHA mark for a wedding app could be objected to on this basis. Whether it would be depends on the goods and services that registration covers (probably design work), which only the official record or a trademark attorney can confirm.
+- **App:** "The Jharokha Sangam" (an entertainment app) is on Google Play ([search](https://play.google.com/store/search?q=jharokha&c=apps)) and the Apple App Store ([listing](https://apps.apple.com/in/app/the-jharokha-sangam/id6760578156)). It is a different category, but it shares the name in the stores.
+- **Domains (observation only):** jharokha.com is registered but showed an empty page, so buying it would mean approaching the owner. jharokha.app did not resolve and may be free. jharokha.in was not checked.
+- **Fit:** the word is Rajasthani/Hindi (a carved Rajput window ([Wikipedia](https://en.wikipedia.org/wiki/Jharokha))), not Urdu or Punjabi. It suits the Royal Rajputana look and has no religious tie.
+- **Bottom line:** it can be used as a product name, but it cannot be assumed to be ownable. Before launch under this name, a trademark attorney should run the official search in classes 9, 41, 42 and 45 and look at the JHAROKHA DESIGNS registration. A distinctive logo or a compound (for example "Jharokha Weddings") would make registration more likely. If the owner wants a name that looks clearer today, see the shortlist at the end of this report (Shaadmani, Lamhaat, Rauniq, Kaleera).
+
 ## How this was checked, and its limits
 
 - **App stores:** Google Play search pages (`play.google.com/store/search?q=<name>&c=apps`) and the Apple App Store search API for the India store (`itunes.apple.com/search?term=<name>&entity=software&country=in`). Both only show the top results, and some pages were cut off, so an app further down the list could have been missed.

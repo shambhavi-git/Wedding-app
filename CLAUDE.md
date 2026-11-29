@@ -66,9 +66,15 @@ Research (sourced): `research/01..05`.
   Build, typecheck, lint clean; screenshots checked on phone and laptop in both themes.
 - Next: Phase 1 design sign-off by the owner on a real phone, then Phase 2 (Supabase schema,
   RLS, pgTAP isolation tests).
-- Pending: naming research (`research/05-naming.md`, may still be arriving) - confirm whether
-  "Jharokha" is free (apps, Indian wedding businesses, trademark evidence, domains). If taken,
-  propose the closest clear alternatives. Brand name lives only in `web/src/lib/brand.ts`.
+- Naming research done (`research/05-naming.md`). Jharokha = MEDIUM risk: "JHAROKHA DESIGNS"
+  registered in class 42 (software), "The Jharokha Sangam" app on both stores, jharokha.com
+  registered (empty); jharokha.app did not resolve. Clearer options: Shaadmani, Lamhaat,
+  Rauniq, Kaleera. Taken in our space: Raunaq/Raunak, Mehfil, Jashn, Yaadgaar, Dawatnama.
+  Official IP India search was NOT run (needs OTP/captcha) - get a trademark attorney check
+  before committing. Owner decision on the final name is pending.
+  Brand name lives only in `web/src/lib/brand.ts`.
+- Project location: C:\Users\ShambhaviJha\Jharokha (local, deliberately NOT on the
+  OneDrive Desktop, which syncs to the owner's employer); a Desktop shortcut points here.
 - Pending: push to GitHub (the old workspace blocked `git push`).
 
 ## How to run
