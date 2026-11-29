@@ -91,7 +91,7 @@ export default function Shagun() {
       setPending({ id, link, amount: paise });
       setTarget(null);
       left.current = false;
-      window.location.href = link;
+      window.location.assign(link);
       // No UPI app took over (e.g. a laptop): show the QR instead.
       setTimeout(() => {
         if (document.visibilityState === "visible" && !left.current) setFallback(true);
