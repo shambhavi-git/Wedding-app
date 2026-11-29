@@ -8,7 +8,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 const [base = "http://localhost:3100", out = "screenshots"] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const errors = [];
-const browser = await chromium.launch();
+// A fake camera feed lets the in-app camera run headless.
+const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 const shot = async (page, name, full = false) => {
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${out}/${name}.png`, fullPage: full });
@@ -146,7 +147,7 @@ await shot(o, "14-team-invite");
 
 // ------------------------------------------------------------------ guest
 step("guest joins");
-const guestCtx = await browser.newContext({ ...devices["iPhone 13"] });
+const guestCtx = await browser.newContext({ ...devices["iPhone 13"], permissions: ["camera"] });
 const g = await guestCtx.newPage();
 watch(g, "guest");
 await g.goto(`${base}/j/${token}`);
@@ -191,11 +192,18 @@ const jpeg = await g.evaluate(() => {
 });
 writeFileSync(`${out}/_test-photo.jpg`, Buffer.from(jpeg, "base64"));
 await g.getByRole("button", { name: "Camera" }).click();
+await g.waitForFunction(() => { const v = document.querySelector("video"); return v && v.videoWidth > 0; }, null, { timeout: 15000 });
+await g.waitForTimeout(600);
+await shot(g, "26-guest-camera");
+await g.getByRole("button", { name: "Take photo" }).click();
+await g.waitForTimeout(400);
+await g.getByRole("button", { name: "Take photo" }).click();
+await g.waitForTimeout(900);
+await shot(g, "27-guest-camera-after-shots");
+// "Choose from gallery" path too
+await g.locator('input[type="file"][multiple]').first().setInputFiles(`${out}/_test-photo.jpg`);
 await g.waitForTimeout(500);
-await shot(g, "26-guest-camera-sheet");
-await g.locator("input[capture]").first().setInputFiles(`${out}/_test-photo.jpg`);
-await g.waitForTimeout(500);
-await shot(g, "27-guest-uploading");
+await g.getByRole("button", { name: "Close camera" }).click();
 await g.waitForFunction(() => !document.body.innerText.includes("waiting to upload"), null, { timeout: 30000 });
 await g.goto(`${base}/w/${weddingId}/gallery`);
 await g.waitForSelector("img[alt^='Photo by']", { timeout: 15000 });

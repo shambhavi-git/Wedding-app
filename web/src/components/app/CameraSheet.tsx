@@ -1,77 +1,240 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBundle } from "@/lib/client/wedding";
-import { enqueue } from "@/lib/client/uploads";
+import { enqueue, useUploadQueue } from "@/lib/client/uploads";
 import { functionForTime } from "@/lib/client/timing";
 import { sectionLive } from "@/lib/client/types";
-import { Sheet, useToast } from "@/components/ui/kit";
-import { IconCamera, IconImage, IconSparkle } from "@/components/motifs/Icons";
+import { useToast } from "@/components/ui/kit";
+import { IconCamera, IconImage, IconRefresh, IconSparkle, IconX } from "@/components/motifs/Icons";
+
+type Torch = MediaTrackCapabilities & { torch?: boolean; zoom?: { min: number; max: number } };
+type ImageCaptureCtor = new (t: MediaStreamTrack) => { takePhoto: () => Promise<Blob> };
 
 /**
- * The camera. "Take a photo" opens the phone's own camera app (best quality,
- * works the same on iPhone and Android); "Choose photos" picks several from
- * the gallery. Photos are filed under the function happening now - the guest
- * can change it - and saved on the phone before uploading.
+ * The in-app camera, like an instant camera: a live viewfinder, one shutter
+ * button, and every shot goes straight into the gallery of the function
+ * that's on (saved on the phone first, then uploaded automatically). Front and
+ * back camera, flash where the phone allows, and "choose from gallery".
+ * If the camera can't be used here (permission refused, very old phone), it
+ * falls back to the phone's own camera app.
  */
 export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean; onClose: () => void; presetFunctionId?: string | null }) {
   const b = useBundle();
   const toast = useToast();
-  const camRef = useRef<HTMLInputElement>(null);
+  const q = useUploadQueue(b.wedding.id);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const pickRef = useRef<HTMLInputElement>(null);
-  const auto = useMemo(() => functionForTime(b.functions, new Date()), [b.functions, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nativeRef = useRef<HTMLInputElement>(null);
+  const [facing, setFacing] = useState<"environment" | "user">("environment");
+  const [status, setStatus] = useState<"starting" | "live" | "denied" | "unavailable">("starting");
+  const [torchOn, setTorchOn] = useState(false);
+  const [canTorch, setCanTorch] = useState(false);
+  const [flash, setFlash] = useState(false);
+  const [shots, setShots] = useState<string[]>([]);
+  const [sent, setSent] = useState(0);
   const [fnId, setFnId] = useState<string | null>(null);
+  const [picker, setPicker] = useState(false);
+  const auto = useMemo(() => functionForTime(b.functions, new Date()), [b.functions, open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (open) setFnId(presetFunctionId ?? auto?.id ?? null);
+    if (open) {
+      setFnId(presetFunctionId ?? auto?.id ?? null);
+      setSent(0);
+      setShots([]);
+    }
   }, [open, presetFunctionId, auto]);
 
-  const gallery = sectionLive(b, "gallery");
-  const chosen = b.functions.find((f) => f.id === fnId);
+  const stop = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+  }, []);
 
-  async function onFiles(files: FileList | null, fromCamera: boolean) {
-    if (!files?.length) return;
-    const list = Array.from(files);
-    onClose();
-    await enqueue(b.wedding.id, list, { functionId: fnId, fromCamera });
-    toast(list.length === 1 ? `Saved${chosen ? ` to ${chosen.name}` : ""}. Uploading…` : `${list.length} photos saved. Uploading…`);
+  const start = useCallback(async () => {
+    stop();
+    setStatus("starting");
+    if (!navigator.mediaDevices?.getUserMedia) return setStatus("unavailable");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: facing }, width: { ideal: 3840 }, height: { ideal: 2160 } },
+      });
+      streamRef.current = stream;
+      const v = videoRef.current;
+      if (v) {
+        v.srcObject = stream;
+        await v.play().catch(() => {});
+      }
+      const caps = (stream.getVideoTracks()[0]?.getCapabilities?.() ?? {}) as Torch;
+      setCanTorch(Boolean(caps.torch));
+      setTorchOn(false);
+      setStatus("live");
+    } catch (e) {
+      setStatus((e as Error).name === "NotAllowedError" ? "denied" : "unavailable");
+    }
+  }, [facing, stop]);
+
+  useEffect(() => {
+    if (!open) return stop();
+    void start();
+    const onVis = () => (document.visibilityState === "hidden" ? stop() : void start());
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      stop();
+    };
+  }, [open, start, stop]);
+
+  async function toggleTorch() {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track) return;
+    try {
+      await track.applyConstraints({ advanced: [{ torch: !torchOn } as MediaTrackConstraintSet] });
+      setTorchOn(!torchOn);
+    } catch {
+      setCanTorch(false);
+    }
   }
 
+  async function grab(): Promise<Blob | null> {
+    const track = streamRef.current?.getVideoTracks()[0];
+    const IC = (window as unknown as { ImageCapture?: ImageCaptureCtor }).ImageCapture;
+    // Full-resolution still where the browser supports it (Android Chrome).
+    if (IC && track && facing === "environment") {
+      try {
+        return await new IC(track).takePhoto();
+      } catch {
+        /* fall back to the video frame */
+      }
+    }
+    const v = videoRef.current;
+    if (!v || !v.videoWidth) return null;
+    const c = document.createElement("canvas");
+    c.width = v.videoWidth;
+    c.height = v.videoHeight;
+    c.getContext("2d")!.drawImage(v, 0, 0);
+    return new Promise((r) => c.toBlob(r, "image/jpeg", 0.92));
+  }
+
+  async function shoot() {
+    if (!fnId) return setPicker(true);
+    setFlash(true);
+    setTimeout(() => setFlash(false), 180);
+    navigator.vibrate?.(12);
+    const blob = await grab();
+    if (!blob) return toast("The camera isn't ready yet - try again.", "error");
+    const url = URL.createObjectURL(blob);
+    setShots((s) => [url, ...s].slice(0, 6));
+    setSent((n) => n + 1);
+    await enqueue(b.wedding.id, [new File([blob], `photo-${Date.now()}.jpg`, { type: "image/jpeg" })], { functionId: fnId, fromCamera: true });
+  }
+
+  async function onFiles(files: FileList | null, fromCamera: boolean) {
+    if (!files?.length || !fnId) return;
+    const list = Array.from(files);
+    await enqueue(b.wedding.id, list, { functionId: fnId, fromCamera });
+    setSent((n) => n + list.length);
+    toast(list.length === 1 ? "Added to the gallery" : `${list.length} photos added to the gallery`);
+  }
+
+  if (!open) return null;
+  const chosen = b.functions.find((f) => f.id === fnId);
+  const gallery = sectionLive(b, "gallery");
+
   return (
-    <>
-      <input ref={camRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void onFiles(e.target.files, true); e.target.value = ""; }} />
+    <div className="fixed inset-0 z-[65] flex flex-col bg-black text-white" role="dialog" aria-label="Camera">
       <input ref={pickRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { void onFiles(e.target.files, false); e.target.value = ""; }} />
-      <Sheet open={open} onClose={onClose} title="Add photos" dark>
-        {!gallery ? (
-          <p className="text-primary-ink/80">The family hasn&apos;t opened the gallery yet.</p>
-        ) : !b.functions.length ? (
-          <p className="text-primary-ink/80">The gallery opens once the family adds the functions.</p>
-        ) : (
-          <>
-            <p className="field-label !text-gold-light">Saving to</p>
-            <div className="no-scrollbar -mx-5 mb-5 flex gap-2 overflow-x-auto px-5 pb-1">
+      <input ref={nativeRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void onFiles(e.target.files, true); e.target.value = ""; }} />
+
+      {/* top bar */}
+      <div className="safe-top absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 bg-gradient-to-b from-black/70 to-transparent px-3 pb-6">
+        <button onClick={onClose} aria-label="Close camera" className="grid h-11 w-11 place-items-center rounded-full bg-white/15 backdrop-blur"><IconX className="h-5 w-5" /></button>
+        <button onClick={() => setPicker(true)} className="flex min-w-0 items-center gap-1.5 rounded-full bg-white/15 px-4 py-2 text-sm backdrop-blur" aria-label="Change function">
+          {auto?.id === fnId && <IconSparkle className="h-4 w-4 text-gold-light" />}
+          <span className="truncate">{chosen ? `Saving to ${chosen.name}` : "Pick a function"}</span>
+        </button>
+        {canTorch ? (
+          <button onClick={() => void toggleTorch()} aria-label={torchOn ? "Flash off" : "Flash on"} aria-pressed={torchOn} className={`grid h-11 w-11 place-items-center rounded-full backdrop-blur ${torchOn ? "bg-gold-light text-black" : "bg-white/15"}`}>
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2Z" /></svg>
+          </button>
+        ) : <span className="w-11" />}
+      </div>
+
+      {/* viewfinder */}
+      <div className="relative flex-1 overflow-hidden">
+        <video ref={videoRef} playsInline muted autoPlay className={`h-full w-full object-cover ${facing === "user" ? "-scale-x-100" : ""}`} />
+        {flash && <div className="absolute inset-0 bg-white" style={{ animation: "fade 0.18s ease reverse" }} />}
+        {!gallery || !b.functions.length ? (
+          <Overlay title={!gallery ? "The gallery isn't open yet" : "No functions yet"} body={!gallery ? "The family hasn't opened the photo gallery." : "The gallery opens once the family adds the functions."} />
+        ) : status === "starting" ? (
+          <Overlay title="Opening the camera…" />
+        ) : status === "denied" ? (
+          <Overlay title="Allow the camera" body="Your phone asked for permission and it was turned off. Allow camera access for this site in your browser settings - or use your phone's camera instead.">
+            <button className="btn btn-gold mt-5" onClick={() => nativeRef.current?.click()}><IconCamera className="h-5 w-5" /> Use phone camera</button>
+            <button className="mt-3 text-sm text-white/80 underline" onClick={() => void start()}>Try again</button>
+          </Overlay>
+        ) : status === "unavailable" ? (
+          <Overlay title="Use your phone's camera" body="This browser can't show the camera inside the app.">
+            <button className="btn btn-gold mt-5" onClick={() => nativeRef.current?.click()}><IconCamera className="h-5 w-5" /> Open camera</button>
+          </Overlay>
+        ) : null}
+        {sent > 0 && (
+          <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-4 py-1.5 text-sm backdrop-blur" aria-live="polite">
+            {sent} sent to {chosen?.name}{q.waiting ? ` · ${q.waiting} uploading` : " · all uploaded"}
+          </div>
+        )}
+      </div>
+
+      {/* controls */}
+      <div className="safe-bottom flex items-center justify-between bg-black px-8 pt-5">
+        <button onClick={() => pickRef.current?.click()} aria-label="Choose from gallery" className="relative h-14 w-14 overflow-hidden rounded-2xl bg-white/10 ring-2 ring-white/30">
+          {shots[0] ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={shots[0]} src={shots[0]} alt="Last photo" className="scale-in h-full w-full object-cover" />
+          ) : (
+            <IconImage className="mx-auto h-7 w-7" />
+          )}
+        </button>
+        <button
+          onClick={() => void shoot()}
+          disabled={status !== "live" || !gallery}
+          aria-label="Take photo"
+          className="grid h-20 w-20 place-items-center rounded-full ring-4 ring-gold-light transition active:scale-90 disabled:opacity-40"
+        >
+          <span className="h-16 w-16 rounded-full bg-gradient-to-b from-white to-gold-pale" />
+        </button>
+        <button onClick={() => setFacing((f) => (f === "environment" ? "user" : "environment"))} aria-label="Switch camera" className="grid h-14 w-14 place-items-center rounded-full bg-white/10">
+          <IconRefresh className="h-7 w-7" />
+        </button>
+      </div>
+
+      {picker && (
+        <div className="absolute inset-0 z-20 flex flex-col justify-end bg-black/60" onClick={() => setPicker(false)}>
+          <div className="jaali sheet rounded-t-[28px] px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-4" onClick={(e) => e.stopPropagation()}>
+            <p className="mb-3 font-display text-2xl text-gold-light">Which function?</p>
+            <div className="space-y-2">
               {b.functions.map((f) => (
-                <button key={f.id} aria-pressed={fnId === f.id} className="chip !bg-white/8 !text-primary-ink aria-pressed:!bg-gold-light aria-pressed:!text-bg-deeper" onClick={() => setFnId(f.id)}>
-                  {auto?.id === f.id && <IconSparkle className="h-3.5 w-3.5" />}
-                  {f.name}
+                <button key={f.id} onClick={() => { setFnId(f.id); setPicker(false); }} className={`flex w-full items-center justify-between rounded-2xl px-4 py-3.5 text-left ${f.id === fnId ? "bg-gold-light text-bg-deeper" : "bg-white/8 text-primary-ink"}`}>
+                  <span className="font-display text-xl">{f.name}</span>
+                  {auto?.id === f.id && <span className="text-xs">happening now</span>}
                 </button>
               ))}
             </div>
-            {!fnId && <p className="-mt-2 mb-4 text-sm text-gold-light">Nothing is on right now - pick the function these photos belong to.</p>}
-            <div className="grid grid-cols-2 gap-3">
-              <button disabled={!fnId} onClick={() => camRef.current?.click()} className="flex aspect-square flex-col items-center justify-center gap-3 rounded-3xl bg-gradient-to-b from-gold-light to-gold text-bg-deeper shadow-xl ring-1 ring-gold-light/60 disabled:opacity-40 active:scale-[0.98]">
-                <IconCamera className="h-12 w-12" />
-                <span className="font-display text-xl font-semibold">Take a photo</span>
-              </button>
-              <button disabled={!fnId} onClick={() => pickRef.current?.click()} className="flex aspect-square flex-col items-center justify-center gap-3 rounded-3xl bg-white/8 text-primary-ink ring-1 ring-gold-light/40 disabled:opacity-40 active:scale-[0.98]">
-                <IconImage className="h-12 w-12 text-gold-light" />
-                <span className="font-display text-xl font-semibold">Choose photos</span>
-              </button>
-            </div>
-            <p className="mt-5 text-center text-sm text-primary-ink/65">Photos only - they&apos;re kept safe on your phone until they&apos;re uploaded.</p>
-          </>
-        )}
-      </Sheet>
-    </>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Overlay({ title, body, children }: { title: string; body?: string; children?: React.ReactNode }) {
+  return (
+    <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80 px-8 text-center">
+      <IconCamera className="h-10 w-10 text-gold-light" />
+      <p className="mt-3 font-display text-2xl">{title}</p>
+      {body && <p className="mt-2 max-w-xs text-sm text-white/75">{body}</p>}
+      {children}
+    </div>
   );
 }
