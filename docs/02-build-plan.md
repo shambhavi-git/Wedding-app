@@ -16,7 +16,8 @@ Each phase ends with acceptance checks. Nothing moves on until they pass.
 ## Phase 2 - Data and isolation
 - Supabase projects (preview + prod, Mumbai), schema migrations, RLS on every table.
 - pgTAP test suite: two weddings x roles (owner, co-host, guest in group A, guest not in
-  group A, revoked guest, pending guest, anonymous). Every role is tested against every table.
+  group A, guest who joined via a function-only link, removed guest, guest holding a
+  reset/expired link, anonymous). Every role is tested against every table.
 - Check: CI fails on any cross-wedding or cross-function read/write; CI fails on a table without RLS.
 
 ## Phase 3 - Host setup
@@ -26,7 +27,7 @@ Each phase ends with acceptance checks. Nothing moves on until they pass.
   is published without host confirmation; manual setup works with parsing switched off.
 
 ## Phase 4 - Guests, camera, gallery
-- Invite links, join and approval flow, offline cache, upload queue, R2 presign + Worker,
+- Wedding/function join links and QR (open join, reset, link window, removal), offline cache, upload queue, R2 presign + Worker,
   thumbnails, gallery, downloads, moderation.
 - Check: Playwright on mobile viewports for every flow; airplane-mode test (photos taken
   offline all arrive later); iOS Safari and Android Chrome device tests; no photo lost in

@@ -57,8 +57,8 @@ rejects a row that points at another wedding.
 | `venues` | (wedding_id, id), name, address, map_url | |
 | `menus` | (wedding_id, id), function_id, meal, items jsonb, sort | |
 | `guest_groups` | (wedding_id, id), name | e.g. "Family", "Bride's friends" |
-| `memberships` | (wedding_id, user_id), role, group_ids, status | role: owner / co_host / guest / photographer; status: invited / active / pending_approval / revoked |
-| `invites` | (wedding_id, id), guest_name, phone, token_hash, expires_at, used_at | per-guest link token (hash stored, never the token) |
+| `memberships` | (wedding_id, user_id), role, group_ids, joined_via_link_id, status | role: owner / co_host / guest / photographer; status: active / removed |
+| `join_links` | (wedding_id, id), function_id (null = whole wedding), token_hash, valid_from, valid_until, revoked_at | shareable link/QR; hash stored, never the token; reset = revoke + new row |
 | `media` | (wedding_id, id), function_id, uploader_id, r2_key, thumb_key, width, height, taken_at, status, hidden_by | status: pending / live / rejected / deleted |
 | `orders` | (wedding_id, id), pack_id, razorpay_order_id, amount_paise, status | |
 | `payment_events` | razorpay_event_id PK, payload, processed_at | idempotency for webhooks |
@@ -80,11 +80,23 @@ confirm screen (nothing is published unconfirmed; low-confidence fields are high
 Hindu-calendar date with no Gregorian date is left blank for the host) -> add menus, guest
 list, groups -> pick theme -> choose pack -> pay (Razorpay) -> send invites.
 
-**Guest join.** Host sends each guest a personal link via WhatsApp (share sheet at launch;
-WhatsApp Business API later). The link holds a one-time token -> guest confirms their name ->
-a long-lived session is created on the phone (weeks, not hours) -> the app caches the wedding
-offline. No OTP at the venue. A printed venue QR only lets someone *request* to join; the host
-(or a co-host) approves from their phone. Revoking a guest takes effect on their next request.
+**Guest join (open, no approval - product owner decision 2026-11-29).** The host shares one
+wedding link / QR any time: in advance on WhatsApp, or printed and displayed AT the function.
+Anyone who opens it joins instantly: enter name (optional phone) -> a long-lived session is
+created on the phone (weeks) -> the app caches the wedding offline. No OTP, no approval, no
+waiting. Safeguards that add no friction for guests:
+- The link carries a random, unguessable wedding token (not the wedding name or slug).
+- Host can **reset the link/QR** at any time (old link stops working for new joins); can
+  **remove any guest** (takes effect on their next request); sees a live "who joined" list.
+- Optional per-function link: a function's gallery can be set to "only people who joined with
+  this function's link/QR" (e.g. a family-only haldi), still with no approval step.
+- Optional link window: host can set the link to work only from X days before to Y days after.
+- Joins are rate-limited per phone/IP, and capped at the pack's guest limit (host is warned
+  near the cap and can upgrade in-app, never silently blocked mid-function: a 10% grace margin
+  applies during a live function).
+- Host can remove any photo; guests can report one.
+Trade-off accepted: anyone holding the link/QR can see that wedding's itinerary, menus and
+gallery until the host resets it.
 
 **Photo upload.** Capture via the phone's own camera (`<input capture>`, reliable on iOS and
 Android) -> photo saved into IndexedDB queue immediately -> compressed on phone (long edge
@@ -160,6 +172,6 @@ Estimated platform cost: about $85/month for pilots, about $150/month at paid la
 |---|---|---|---|
 | Live gallery updates | Supabase Realtime vs polling | Polling an edge-cached feed; no Realtime at launch | Realtime limits (500 connections on default Pro) are exceeded by one large wedding; polling scales on the CDN |
 | Guest login | Phone OTP for all vs signed links | Personal invite links + long sessions; OTP only for hosts | OTP fails at venues, costs per message, hard for elders |
-| Venue QR | Open access vs approval | QR = request to join, host approves | Forwarded QR/link must not expose the gallery |
+| Venue QR / link | Open access vs approval | **Open: scan and join instantly, no approval** (owner decision) | Zero friction at the function matters most; risk of forwarded links handled by link reset, guest removal, per-function links and optional link window |
 | Video | Include vs exclude | Excluded at launch | Cost and complexity; revisit with pilot feedback |
 | Exchange rate in cost models | INR 88 vs 94 per USD | Use INR 94 (conservative) | Higher cost assumption is safer for pricing |

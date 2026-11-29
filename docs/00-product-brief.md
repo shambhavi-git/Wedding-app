@@ -84,6 +84,8 @@ Exact packs to be set after cost analysis.
 - Store (Play/App Store) wrappers later, after the web app is proven.
 - Payment taken on our website (India: UPI/cards).
 - First 3-5 weddings run free or discounted as pilots, with us present.
+- Open join: hosts share the wedding link/QR in advance or display it AT the function;
+  anyone who scans joins instantly with no approval. Hosts can reset the link and remove people.
 - Mobile-app-only experience; desktop shows the phone frame + QR (section 5a).
 - Launch themes: Royal Rajputana (default, designed first) and Pastel Mehendi. Built on a
   theme-token system so both share one codebase and more themes can be added later.
