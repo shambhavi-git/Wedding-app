@@ -421,3 +421,11 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.5; }
 
 /* Modern lining numerals for counts, prices and dates in the display serif. */
 .title, .font-display { font-variant-numeric: lining-nums proportional-nums; }
+
+/* Namaste: a slow, gentle bow. */
+@keyframes namaste-bow {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  45% { transform: translateY(2.5px) rotate(-1.5deg); }
+  60% { transform: translateY(2.5px) rotate(1deg); }
+}
+.namaste-bow { transform-origin: 32px 50px; animation: namaste-bow 3.2s ease-in-out infinite; }

@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ArchFrame } from "@/components/motifs/Ornaments";
 import { Mandala } from "@/components/motifs/Mandala";
 import { Petals } from "@/components/motifs/Petals";
+import { Namaste } from "@/components/motifs/Namaste";
 
 /** Two carved palace doors that swing open to reveal what's behind them. */
 export function PalaceDoors({ open, children, behind }: { open: boolean; children?: ReactNode; behind: ReactNode }) {
@@ -39,7 +40,7 @@ function DoorPanel({ side }: { side: "left" | "right" }) {
 }
 
 /**
- * The welcome on every open: "स्वागत है, Ms Shambhavi". Once per session,
+ * The welcome on every open: "स्वागत है" with folded hands and the guest's own name. Once per session,
  * skippable by tap, and instant for people who prefer reduced motion.
  */
 export function WelcomeSplash({ name, couple, onDone }: { name: string; couple: string; onDone: () => void }) {
@@ -59,8 +60,9 @@ export function WelcomeSplash({ name, couple, onDone }: { name: string; couple: 
         open={open}
         behind={
           <div className={open ? "fade" : "opacity-0"} style={{ animationDelay: "700ms" }}>
+            <Namaste className="mx-auto mb-3 h-20 w-20 text-gold-light" />
             <p className="font-hindi text-4xl text-gold-light">स्वागत है</p>
-            <p className="script foil mt-2 text-5xl">{name}</p>
+            {name && <p className="script foil mt-2 text-5xl">{name}</p>}
             <p className="mt-4 font-display text-xl italic text-primary-ink/80">to the wedding of {couple}</p>
           </div>
         }

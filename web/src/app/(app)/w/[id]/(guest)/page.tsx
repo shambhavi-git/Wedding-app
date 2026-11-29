@@ -11,6 +11,7 @@ import { InstallGuide } from "@/components/app/InstallGuide";
 import { Countdown } from "@/components/ui/kit";
 import { ArchFrame, CornerFlourish, LotusDivider, MarigoldToran } from "@/components/motifs/Ornaments";
 import { Mandala } from "@/components/motifs/Mandala";
+import { Namaste } from "@/components/motifs/Namaste";
 import { IconCalendar, IconChevronRight, IconClock, IconGallery, IconGift, IconMenu, IconPin, IconPlus, IconShirt } from "@/components/motifs/Icons";
 
 export default function GuestHome() {
@@ -44,6 +45,7 @@ export default function GuestHome() {
       <header className="relative px-5 pt-[max(env(safe-area-inset-top),10px)]">
         <MarigoldToran className="pointer-events-none absolute inset-x-0 top-0 aspect-[13/2] w-full" />
         <div className="relative pt-12 text-center">
+          <Namaste className="rise mx-auto h-9 w-9 text-gold-deep" />
           <p className="rise font-hindi text-lg text-gold-deep">स्वागत है</p>
           <p className="rise font-display text-xl italic text-ink-soft" style={{ "--i": 1 } as React.CSSProperties}>{greet}</p>
         </div>

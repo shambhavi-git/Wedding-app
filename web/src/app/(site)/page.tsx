@@ -2,6 +2,7 @@ import Link from "next/link";
 import { APP_NAME } from "@/lib/brand";
 import { PACKS, EXTRA_GUESTS_BLOCK, EXTRA_GUESTS_PRICE_PAISE, rupees } from "@/lib/packs";
 import { Mandala } from "@/components/motifs/Mandala";
+import { Namaste } from "@/components/motifs/Namaste";
 import { ArchFrame, CornerFlourish, LotusDivider, MarigoldToran } from "@/components/motifs/Ornaments";
 import {
   IconCalendar, IconCamera, IconCard, IconCheck, IconCrown, IconDownload, IconGallery, IconGift, IconLock,
@@ -111,13 +112,14 @@ export default function Landing() {
       <section className="jaali relative overflow-hidden px-5 py-24 text-center sm:px-8">
         <Mandala className="pointer-events-none absolute left-1/2 top-1/2 h-[620px] w-[620px] -translate-x-1/2 -translate-y-1/2 text-gold-light opacity-[0.08] slow-spin" />
         <p className="kicker relative !text-gold-light">The moment a guest opens your link</p>
-        <p className="relative mt-6 font-hindi text-5xl text-gold-light sm:text-6xl">स्वागत है</p>
-        <p className="script foil relative mt-3 text-5xl sm:text-6xl">Ms Shambhavi</p>
+        <Namaste className="relative mx-auto mt-6 h-24 w-24 text-gold-light" />
+        <p className="relative mt-4 font-hindi text-5xl text-gold-light sm:text-6xl">स्वागत है</p>
+        <p className="script foil relative mt-3 text-4xl sm:text-5xl">your guest, by name</p>
         <p className="relative mx-auto mt-6 max-w-lg font-display text-2xl italic text-primary-ink/85">
           to the wedding of Asha &amp; Vikram
         </p>
         <p className="relative mx-auto mt-6 max-w-xl text-primary-ink/70">
-          Palace doors open on their name, every time they return. It feels like being welcomed at the gate - because they are.
+          Palace doors open with folded hands and each guest&apos;s own name, every time they return. It feels like being welcomed at the gate - because they are.
         </p>
       </section>
 
@@ -228,8 +230,8 @@ function PhonePreview() {
       <div className="relative w-[290px] overflow-hidden rounded-[42px] bg-bg shadow-2xl ring-[9px] ring-[#12030a] sm:w-[310px]" style={{ boxShadow: "0 0 0 10px #12030a, 0 0 0 11px rgba(227,192,122,.6), 0 40px 80px -20px rgba(0,0,0,.7)" }}>
         <div className="paper relative px-5 pb-6 pt-10">
           <MarigoldToran className="pointer-events-none absolute inset-x-0 top-0 aspect-[13/2] w-full" />
-          <p className="mt-4 text-center font-hindi text-sm text-gold-deep">स्वागत है</p>
-          <p className="text-center font-display text-lg italic text-ink-soft">Ms Shambhavi</p>
+          <Namaste className="mx-auto mt-3 h-10 w-10 text-gold-deep" />
+          <p className="text-center font-hindi text-base text-gold-deep">स्वागत है</p>
           <div className="relative mx-auto mt-3 flex h-[210px] w-[200px] flex-col items-center justify-center text-center">
             <ArchFrame className="absolute inset-0 h-full w-full text-gold" />
             <p className="kicker mt-6 !text-[9px]">The wedding of</p>

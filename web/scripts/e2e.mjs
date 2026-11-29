@@ -153,7 +153,7 @@ await g.goto(`${base}/j/${token}`);
 await g.waitForTimeout(1200);
 await shot(g, "20-guest-invitation");
 await g.getByRole("radio", { name: "Ms" }).click();
-await g.getByLabel("Your name").fill("Shambhavi Jha");
+await g.getByLabel("Your name").fill("Meera Kapoor");
 await g.getByRole("button", { name: "Enter the celebration" }).click();
 await g.waitForTimeout(2100);
 await shot(g, "21-guest-doors-opening");

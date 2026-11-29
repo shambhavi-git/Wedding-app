@@ -37,7 +37,7 @@ Research (sourced): `research/01..05`.
 3. Artwork: original SVG motifs drawn in code (arch, mandala, lotus divider, marigold toran,
    jaali lattice, diya, petals, custom icons).
 4. **Open join**: one wedding link/QR; guests type their name (optional Mr/Ms/Mrs/Dr) and are
-   welcomed by name ("स्वागत है, Ms Shambhavi") every time they open the app. No approval, no
+   welcomed with folded hands and their own name ("स्वागत है, Ms Meera") every time they open the app. No approval, no
    OTP for guests. Safeguards: unguessable token, link reset, removal, private function links,
    optional link date window, guest cap with 10% grace during a live function.
 5. Owner flow: website -> sign up (name, email, phone; email code) -> couple details -> choose

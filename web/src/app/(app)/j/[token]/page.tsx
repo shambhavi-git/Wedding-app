@@ -7,6 +7,7 @@ import { ApiError, api, friendly } from "@/lib/client/api";
 import { setSalutation } from "@/lib/client/wedding";
 import { weddingDates } from "@/lib/client/format";
 import { PalaceDoors } from "@/components/app/Doors";
+import { Namaste } from "@/components/motifs/Namaste";
 import { InstallGuide } from "@/components/app/InstallGuide";
 import { SignInForm } from "@/components/shared/SignInForm";
 import { Empty, FullScreenLoader, Monogram } from "@/components/ui/kit";
@@ -120,8 +121,9 @@ export default function JoinPage() {
         open={opening}
         behind={
           <div className={opening ? "fade" : "opacity-0"} style={{ animationDelay: "900ms" }}>
+            <Namaste className="mx-auto mb-3 h-20 w-20 text-gold-light" />
             <p className="font-hindi text-4xl text-gold-light">स्वागत है</p>
-            <p className="script foil mt-2 text-5xl">{greet || "Welcome"}</p>
+            {greet && <p className="script foil mt-2 text-5xl">{greet}</p>}
             <p className="mt-4 font-display text-xl italic text-primary-ink/80">to the wedding of {couple}</p>
           </div>
         }
