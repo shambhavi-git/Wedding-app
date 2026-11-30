@@ -77,7 +77,7 @@ function Photos() {
           </div>
         </div>
       )}
-      <div className="no-scrollbar sticky top-[76px] z-10 mt-4 flex gap-2 overflow-x-auto bg-bg/90 px-4 py-2 backdrop-blur" role="tablist">
+      <div className="no-scrollbar sticky top-[76px] z-10 mt-4 flex gap-2 overflow-x-auto bg-bg/[0.97] px-4 py-2" role="tablist">
         <button role="tab" className="chip" aria-selected={tab === "all"} onClick={() => setTab("all")}>All</button>
         {b.functions.map((f) => <button key={f.id} role="tab" className="chip" aria-selected={tab === f.id} onClick={() => setTab(f.id)}>{f.name}</button>)}
         <button role="tab" className="chip" aria-selected={tab === "reports"} onClick={() => setTab("reports")}><IconFlag className="h-3.5 w-3.5" /> Reported{openReports ? ` (${openReports})` : ""}</button>

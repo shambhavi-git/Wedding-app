@@ -146,7 +146,7 @@ export default function ChatRoom({ params }: { params: Promise<{ rid: string }> 
   const back = `/w/${b.wedding.id}/chat`;
   return (
     <div className="flex h-dvh flex-col bg-bg sm:h-full">
-      <header className="safe-top z-10 flex items-center gap-2 border-b border-line-soft bg-surface/95 px-2 pb-2 backdrop-blur">
+      <header className="safe-top z-10 flex items-center gap-2 border-b border-line-soft bg-surface px-2 pb-2">
         <Link href={back} aria-label="Back to chats" className="grid h-11 w-11 place-items-center rounded-full text-primary"><IconChevronLeft className="h-6 w-6" /></Link>
         <div className="min-w-0 flex-1">
           <h1 className="truncate font-display text-[22px] font-semibold leading-tight text-primary">{room?.name ?? "Chat"}</h1>

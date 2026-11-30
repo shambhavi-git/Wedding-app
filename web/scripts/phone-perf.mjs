@@ -48,12 +48,16 @@ try {
     new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__long += e.duration; }).observe({ type: "longtask", buffered: true });
   });
 
+  const reqs = [];
+  page.on("request", (q) => reqs.push({ t: Date.now(), u: q.url().replace(base, ""), rsc: Boolean(q.headers()["rsc"]) }));
+  page.on("requestfinished", (q) => { const r = reqs.find((x) => x.u === q.url().replace(base, "") && !x.done); if (r) r.done = Date.now(); });
   const ms = async (label, action, ready) => {
     await page.evaluate(() => (window.__long = 0)).catch(() => {});
     const t0 = Date.now();
     await action();
     await ready();
     const t = Date.now() - t0;
+    if (process.env.TRACE) for (const r of reqs.filter((x) => x.t >= t0 - 5)) console.log(`      +${r.t - t0}ms ${r.rsc ? "RSC " : ""}${r.u.slice(0, 90)} ${r.done ? (r.done - r.t) + "ms" : "..."}`);
     const long = await page.evaluate(() => Math.round(window.__long)).catch(() => 0);
     console.log(`${label.padEnd(36)} ${String(t).padStart(5)} ms   main thread blocked ${long} ms`);
   };

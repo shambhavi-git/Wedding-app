@@ -1,5 +1,7 @@
 "use client";
 
+import { createPortal } from "react-dom";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -87,7 +89,11 @@ export function Sheet({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
   if (!open) return null;
-  return (
+  // Rendered at the top of the app (inside the phone frame on laptops), so no
+  // screen layer or the tab bar can ever sit on top of it.
+  const host = typeof document !== "undefined" ? (document.querySelector(".app-frame") ?? document.body) : null;
+  if (!host) return null;
+  return createPortal(
     <div className="fixed inset-0 z-[60] flex flex-col justify-end" role="dialog" aria-modal="true" aria-label={title}>
       <button aria-label="Close" className="backdrop absolute inset-0 bg-bg-deeper/55 backdrop-blur-[2px]" onClick={onClose} />
       <div
@@ -109,7 +115,8 @@ export function Sheet({
         )}
         {children}
       </div>
-    </div>
+    </div>,
+    host,
   );
 }
 

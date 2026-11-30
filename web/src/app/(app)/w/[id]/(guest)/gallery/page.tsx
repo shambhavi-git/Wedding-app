@@ -42,7 +42,7 @@ function Gallery() {
   return (
     <main className="page pt-[max(env(safe-area-inset-top),16px)]">
       <SectionTitle kicker="Captured by everyone" title="Gallery" className="mt-6 px-4" />
-      <div className="no-scrollbar sticky top-0 z-10 mt-5 flex gap-2 overflow-x-auto bg-bg/90 px-4 py-2 backdrop-blur" role="tablist">
+      <div className="no-scrollbar sticky top-0 z-10 mt-5 flex gap-2 overflow-x-auto bg-bg/[0.97] px-4 py-2" role="tablist">
         <button role="tab" aria-selected={!fn && !mine} className="chip" onClick={() => { setMine(false); pick(null); }}>All</button>
         {b.functions.map((f) => (
           <button key={f.id} role="tab" aria-selected={fn === f.id && !mine} className="chip" onClick={() => { setMine(false); pick(f.id); }}>{f.name}</button>
