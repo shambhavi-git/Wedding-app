@@ -7,6 +7,7 @@ import { useBundle } from "@/lib/client/wedding";
 import { onUploaded } from "@/lib/client/uploads";
 import { can, type Photo } from "@/lib/client/types";
 import { relative, plural } from "@/lib/client/format";
+import { tr } from "@/lib/client/i18n";
 import { Sheet, Spinner, useConfirm, useToast } from "@/components/ui/kit";
 import { IconChevronLeft, IconChevronRight, IconDownload, IconEyeOff, IconEye, IconFlag, IconMove, IconShare, IconTrash, IconX, IconGallery } from "@/components/motifs/Icons";
 
@@ -231,10 +232,10 @@ export function Lightbox({
         {index < photos.length - 1 && <button aria-label="Next" onClick={() => onIndex(index + 1)} className="absolute right-2 hidden h-11 w-11 place-items-center rounded-full bg-white/10 text-white sm:grid"><IconChevronRight className="h-6 w-6" /></button>}
       </div>
       <div className="safe-bottom flex justify-around px-2 pt-3 text-primary-ink">
-        <Action icon={typeof navigator !== "undefined" && "share" in navigator ? IconShare : IconDownload} label="Save" onClick={() => void download()} />
-        {!p.mine && <Action icon={IconFlag} label="Report" disabled={busy} onClick={async () => {
-          if (await confirm({ title: "Report this photo?", body: "The family will review it. It stays private to the wedding.", action: "Report" })) {
-            if (await act("report")) toast("Thank you. The family will take a look.");
+        <Action icon={typeof navigator !== "undefined" && "share" in navigator ? IconShare : IconDownload} label={tr("Save")} onClick={() => void download()} />
+        {!p.mine && <Action icon={IconFlag} label={tr("Report")} disabled={busy} onClick={async () => {
+          if (await confirm({ title: tr("Report this photo?"), body: tr("The family will review it. It stays private to the wedding."), action: tr("Report") })) {
+            if (await act("report")) toast(tr("Thank you. The family will take a look."));
           }
         }} />}
         {mod && <Action icon={p.hidden ? IconEye : IconEyeOff} label={p.hidden ? "Unhide" : "Hide"} disabled={busy} onClick={async () => {
@@ -331,7 +332,7 @@ export function DownloadAll({ functionId, functionName }: { functionId: string; 
       setState({ done: 0, total: 0 });
       const photos = await allPhotos(b.wedding.id, functionId);
       setState(null);
-      if (!photos.length) return toast("No photos to save yet.", "info");
+      if (!photos.length) return toast(tr("No photos to save yet."), "info");
       if (phone) return setSets({ photos, next: 0 });
       const { zipSync } = await import("fflate");
       setState({ done: 0, total: photos.length });
@@ -381,20 +382,20 @@ export function DownloadAll({ functionId, functionName }: { functionId: string; 
     <>
       <button className="btn btn-sm btn-ghost" disabled={Boolean(state)} onClick={() => void start()}>
         <IconDownload className="h-4 w-4" />
-        {state ? (state.total ? `Preparing ${state.done}/${state.total}` : "Gathering…") : "Save all"}
+        {state ? (state.total ? tr("Preparing {done}/{total}", { done: state.done, total: state.total }) : tr("Gathering…")) : tr("Save all")}
       </button>
-      <Sheet open={Boolean(sets)} onClose={() => setSets(null)} title={`Save ${functionName}`}>
+      <Sheet open={Boolean(sets)} onClose={() => setSets(null)} title={tr("Save {name}", { name: tr(functionName) })}>
         {sets && (
           <>
             <p className="-mt-1 mb-4 text-ink-soft">
-              {sets.photos.length} photos, in sets of {SHARE_SET}. Tap below, then choose <strong>Save Images</strong> (iPhone),{" "}
-              <strong>Save to Photos</strong>, or <strong>Drive</strong>.
+              {tr("{n} photos, in sets of {size}.", { n: sets.photos.length, size: SHARE_SET })} {tr("Tap below, then choose")} <strong>Save Images</strong> (iPhone),{" "}
+              <strong>Save to Photos</strong>, {tr("or")} <strong>Drive</strong>.
             </p>
             <div className="mb-4 h-2 overflow-hidden rounded-full bg-gold-pale">
               <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(sets.next / sets.photos.length) * 100}%` }} />
             </div>
             <button className="btn btn-primary btn-block" disabled={busySet} onClick={() => void shareNext()}>
-              {busySet ? "Preparing…" : `Save photos ${sets.next + 1}-${Math.min(sets.next + SHARE_SET, sets.photos.length)}`}
+              {busySet ? tr("Preparing…") : tr("Save photos {from}-{to}", { from: sets.next + 1, to: Math.min(sets.next + SHARE_SET, sets.photos.length) })}
             </button>
           </>
         )}
@@ -407,8 +408,8 @@ export function GalleryEmpty({ name }: { name?: string }) {
   return (
     <div className="card-royal mx-auto mt-4 flex flex-col items-center px-6 py-10 text-center">
       <IconGallery className="h-10 w-10 text-gold" />
-      <h3 className="mt-3 font-display text-2xl font-semibold text-primary">No photos{name ? ` from ${name}` : ""} yet</h3>
-      <p className="mt-2 max-w-xs text-[15px] text-ink-soft">Tap the gold camera below to add the first one. Everyone at the wedding will see it here.</p>
+      <h3 className="mt-3 font-display text-2xl font-semibold text-primary">{name ? tr("No photos from {name} yet", { name: tr(name) }) : tr("No photos yet")}</h3>
+      <p className="mt-2 max-w-xs text-[15px] text-ink-soft">{tr("Tap the gold camera below to add the first one. Everyone at the wedding will see it here.")}</p>
     </div>
   );
 }

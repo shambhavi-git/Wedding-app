@@ -410,6 +410,27 @@ await o.goto(`${base}/founder`);
 await o.waitForTimeout(1500);
 await shot(o, "75-founder-console", true);
 
+// ------------------------------------------------------------------ Hindi
+step("guest switches to Hindi");
+await g.goto(`${base}/w/${weddingId}/me`);
+await g.getByRole("button", { name: "हिंदी" }).click();
+await g.waitForTimeout(500);
+await shot(g, "80-hi-you");
+await g.goto(`${base}/w/${weddingId}`);
+await g.waitForTimeout(1800);
+await shot(g, "81-hi-home", true);
+await g.goto(`${base}/w/${weddingId}/itinerary`);
+await g.waitForTimeout(900);
+await shot(g, "82-hi-itinerary", true);
+await g.goto(`${base}/w/${weddingId}/shagun`);
+await g.waitForTimeout(900);
+await shot(g, "83-hi-shagun", true);
+await g.goto(`${base}/w/${weddingId}/chat`);
+await g.waitForTimeout(900);
+await shot(g, "84-hi-chat");
+await g.goto(`${base}/w/${weddingId}/me`);
+await g.getByRole("button", { name: "English" }).click();
+
 // ------------------------------------------------------------------ laptop
 step("laptop");
 const lap = await browser.newContext({ viewport: { width: 1440, height: 900 } });

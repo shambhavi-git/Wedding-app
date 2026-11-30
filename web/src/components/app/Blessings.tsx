@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { api, friendly } from "@/lib/client/api";
 import { useBundle } from "@/lib/client/wedding";
+import { tr } from "@/lib/client/i18n";
 import { Sheet, useToast } from "@/components/ui/kit";
 import { IconLetter, IconChevronRight } from "@/components/motifs/Icons";
 import { CornerFlourish } from "@/components/motifs/Ornaments";
@@ -25,7 +26,7 @@ export function BlessingCard() {
       setText("");
       setOpen(false);
       setSent(true);
-      toast(`Sent - only ${couple} will read it`);
+      toast(tr("Sent - only {couple} will read it", { couple }));
     } catch (e) {
       toast(friendly(e), "error");
     } finally {
@@ -39,25 +40,25 @@ export function BlessingCard() {
         <CornerFlourish className="absolute right-2 top-2 h-7 w-7 rotate-90 text-gold/40" />
         <span className="grid h-12 w-12 flex-none place-items-center rounded-2xl bg-primary text-gold-light"><IconLetter className="h-6 w-6" /></span>
         <span className="flex-1">
-          <span className="block font-display text-xl font-semibold text-primary">{sent ? "Write another blessing" : "Leave a blessing"}</span>
-          <span className="text-sm text-ink-soft">A few words for {couple}. Only they read it.</span>
+          <span className="block font-display text-xl font-semibold text-primary">{sent ? tr("Write another blessing") : tr("Leave a blessing")}</span>
+          <span className="text-sm text-ink-soft">{tr("A few words for {couple}. Only they read it.", { couple })}</span>
         </span>
         <IconChevronRight className="h-5 w-5 text-gold" />
       </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title="Your blessing">
-        <p className="-mt-2 mb-3 text-ink-soft">It goes straight to {couple}&apos;s inbox, with your name. Nobody else sees it.</p>
+      <Sheet open={open} onClose={() => setOpen(false)} title={tr("Your blessing")}>
+        <p className="-mt-2 mb-3 text-ink-soft">{tr("It goes straight to {couple}'s inbox, with your name. Nobody else sees it.", { couple })}</p>
         <textarea
           className="input min-h-[150px] font-display text-lg italic"
           maxLength={1000}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="May your home always be full of laughter…"
+          placeholder={tr("May your home always be full of laughter…")}
           aria-label="Write your blessing"
           autoFocus
         />
         <p className="mt-1 text-right text-xs text-ink-faint">{text.length}/1000</p>
         <button className="btn btn-primary btn-block mt-3" disabled={busy || !text.trim()} onClick={() => void send()}>
-          {busy ? "Sending…" : "Send with love"}
+          {busy ? tr("Sending…") : tr("Send with love")}
         </button>
       </Sheet>
     </>

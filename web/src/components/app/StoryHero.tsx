@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArchFrame, LotusDivider } from "@/components/motifs/Ornaments";
+import { tr } from "@/lib/client/i18n";
 import { IconChevronLeft, IconChevronRight, IconX } from "@/components/motifs/Icons";
 
 type Photo = { id: string; url: string };
@@ -42,7 +43,7 @@ export function StoryHero({ photos, one, two, dates, city }: { photos: Photo[]; 
           ))}
           <div className="absolute inset-x-0 bottom-0 h-[58%] bg-gradient-to-t from-bg-deeper via-bg-deeper/70 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 px-6 pb-7 text-center text-primary-ink">
-            <p className="font-royal text-[10px] tracking-[0.36em] text-gold-light">THE WEDDING OF</p>
+            <p className="font-royal text-[10px] tracking-[0.36em] text-gold-light">{tr("THE WEDDING OF")}</p>
             <h1 className="script foil mt-1 text-[46px] leading-[1.05]">
               {one} <span className="font-display text-2xl italic text-gold-light">&amp;</span> {two}
             </h1>

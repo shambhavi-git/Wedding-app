@@ -62,6 +62,7 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx eslint --no-cache .
       - run: node scripts/test-invite-parser.mjs
+      - run: node scripts/test-hindi.mjs
       - run: npm run build
       - name: No server secrets in client-reachable code
         # Server modules (src/lib/server, src/app/api) import "server-only", so

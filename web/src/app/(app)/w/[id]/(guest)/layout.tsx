@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useBundle, getSalutation } from "@/lib/client/wedding";
 import { sectionLive, isAdmin } from "@/lib/client/types";
+import { useT } from "@/lib/client/i18n";
 import { WelcomeSplash } from "@/components/app/Doors";
 import { CameraSheet } from "@/components/app/CameraSheet";
 import { UploadStatus } from "@/components/app/UploadStatus";
@@ -18,6 +19,7 @@ export default function GuestLayout({ children }: { children: ReactNode }) {
   const base = `/w/${b.wedding.id}`;
   const [welcome, setWelcome] = useState(false);
   const [camera, setCamera] = useState(false);
+  const { t } = useT();
 
   useEffect(() => {
     try {
@@ -39,13 +41,13 @@ export default function GuestLayout({ children }: { children: ReactNode }) {
   const first = b.me.display_name.split(" ")[0];
   const couple = `${b.wedding.couple_one ?? ""} & ${b.wedding.couple_two ?? ""}`;
   const tabs = [
-    { href: base, label: "Home", icon: IconHome, show: true },
-    { href: `${base}/itinerary`, label: "Plan", icon: IconCalendar, show: true },
-    { href: "#camera", label: "Camera", icon: IconCamera, show: sectionLive(b, "gallery") },
-    { href: `${base}/gallery`, label: "Gallery", icon: IconGallery, show: sectionLive(b, "gallery") },
+    { href: base, label: t("Home"), icon: IconHome, show: true },
+    { href: `${base}/itinerary`, label: t("Plan"), icon: IconCalendar, show: true },
+    { href: "#camera", label: t("Camera"), icon: IconCamera, show: sectionLive(b, "gallery") },
+    { href: `${base}/gallery`, label: t("Gallery"), icon: IconGallery, show: sectionLive(b, "gallery") },
     sectionLive(b, "shagun") && b.shagun
-      ? { href: `${base}/shagun`, label: "Shagun", icon: IconGift, show: true }
-      : { href: `${base}/me`, label: "You", icon: IconUsers, show: true },
+      ? { href: `${base}/shagun`, label: t("Shagun"), icon: IconGift, show: true }
+      : { href: `${base}/me`, label: t("You"), icon: IconUsers, show: true },
   ].filter((t) => t.show);
 
   return (
@@ -56,7 +58,7 @@ export default function GuestLayout({ children }: { children: ReactNode }) {
       </div>
       {isAdmin(b.me) && !path.includes("/admin") && (
         <Link href={`${base}/admin`} className="fixed right-3 top-[max(env(safe-area-inset-top),12px)] z-30 rounded-full bg-primary px-3.5 py-2 text-xs text-gold-light shadow-lg ring-1 ring-gold-light/50">
-          Back to cockpit
+          {t("Back to cockpit")}
         </Link>
       )}
       {children}
@@ -69,7 +71,7 @@ export default function GuestLayout({ children }: { children: ReactNode }) {
             if (t.href === "#camera")
               return (
                 <li key="camera" className="-mt-7">
-                  <button onClick={() => setCamera(true)} aria-label="Camera" className="pulse-ring grid h-16 w-16 place-items-center rounded-full bg-gradient-to-b from-gold-light to-gold text-bg-deeper shadow-xl ring-4 ring-surface">
+                  <button onClick={() => setCamera(true)} aria-label={t.label} className="pulse-ring grid h-16 w-16 place-items-center rounded-full bg-gradient-to-b from-gold-light to-gold text-bg-deeper shadow-xl ring-4 ring-surface">
                     <IconCamera className="h-7 w-7" />
                   </button>
                 </li>

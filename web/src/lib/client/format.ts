@@ -1,10 +1,15 @@
+import { getLang } from "./i18n";
+
 /**
  * Dates and times are shown in India time: the wedding happens in India, so a
  * guest flying in from abroad still sees "7:00 pm" as printed on the invite.
  */
 export const TZ = "Asia/Kolkata";
 
-const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { timeZone: TZ, ...o });
+/** Shown to people: in the guest's language (Hindi dates read "शुक्रवार, 12 फ़रवरी"). */
+const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(getLang() === "hi" ? "hi-IN" : "en-IN", { timeZone: TZ, ...o });
+/** For keys and form values: always the same digits and order. */
+const fmtFixed = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { timeZone: TZ, ...o });
 
 export const dayLabel = (iso: string) => fmt({ weekday: "long", day: "numeric", month: "long" }).format(new Date(iso));
 export const shortDay = (iso: string) => fmt({ weekday: "short", day: "numeric", month: "short" }).format(new Date(iso));
@@ -17,7 +22,7 @@ export const monthYear = (d: string) => fmt({ month: "long", year: "numeric" }).
 
 /** Key for grouping by calendar day in India time (YYYY-MM-DD). */
 export const dayKey = (iso: string) => {
-  const p = fmt({ year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(iso));
+  const p = fmtFixed({ year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(iso));
   const g = (t: string) => p.find((x) => x.type === t)?.value;
   return `${g("year")}-${g("month")}-${g("day")}`;
 };
@@ -28,7 +33,7 @@ export const istIso = (date: string, time: string) => `${date}T${time}:00+05:30`
 /** ISO -> { date: "2027-02-12", time: "19:30" } in India time, for form fields. */
 export function istParts(iso: string | null): { date: string; time: string } {
   if (!iso) return { date: "", time: "" };
-  const p = fmt({ year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(iso));
+  const p = fmtFixed({ year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(iso));
   const g = (t: string) => p.find((x) => x.type === t)?.value ?? "";
   return { date: `${g("year")}-${g("month")}-${g("day")}`, time: `${g("hour").replace("24", "00")}:${g("minute")}` };
 }
@@ -56,9 +61,10 @@ export function countdown(target: Date, now = new Date()) {
 
 export const relative = (iso: string) => {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  const hi = getLang() === "hi";
+  if (s < 60) return hi ? "अभी" : "just now";
+  if (s < 3600) return hi ? `${Math.floor(s / 60)} मिनट पहले` : `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return hi ? `${Math.floor(s / 3600)} घंटे पहले` : `${Math.floor(s / 3600)} h ago`;
   return shortDay(iso);
 };
 

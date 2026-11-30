@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useT } from "@/lib/client/i18n";
+import { LangToggle } from "@/components/app/LangToggle";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError, api, friendly } from "@/lib/client/api";
@@ -33,6 +35,7 @@ const SALUTATIONS = ["", "Mr", "Ms", "Mrs", "Dr"];
 
 /** A guest opens the wedding link: invitation, name, palace doors, welcome. */
 export default function JoinPage() {
+  const { t } = useT();
   const { token } = useParams<{ token: string }>();
   const router = useRouter();
   const [info, setInfo] = useState<JoinInfo | null>(null);
@@ -62,7 +65,7 @@ export default function JoinPage() {
 
   async function join() {
     setFormError(null);
-    if (!name.trim()) return setFormError("Please tell us your name.");
+    if (!name.trim()) return setFormError(t("Please tell us your name."));
     setBusy(true);
     try {
       const r = await api<{ weddingId: string }>(`/api/join/${token}`, { body: { name: name.trim() } });
@@ -81,10 +84,10 @@ export default function JoinPage() {
   if (error)
     return (
       <main className="paper flex min-h-dvh items-center justify-center px-5 sm:min-h-full">
-        <Empty icon={<IconLock className="h-8 w-8" />} title="This link isn't active" body={friendly(error)} />
+        <Empty icon={<IconLock className="h-8 w-8" />} title={t("This link isn't active")} body={friendly(error)} />
       </main>
     );
-  if (!info) return <FullScreenLoader label="Opening your invitation…" />;
+  if (!info) return <FullScreenLoader label={t("Opening your invitation…")} />;
 
   const p = info.preview;
   const couple = `${p.couple_one ?? ""} & ${p.couple_two ?? ""}`;
@@ -111,7 +114,7 @@ export default function JoinPage() {
   if (p.link_role === "guest" && p.status !== "active")
     return (
       <main className="paper flex min-h-dvh items-center justify-center px-5 sm:min-h-full">
-        <Empty icon={<Monogram a={p.couple_one} b={p.couple_two} className="h-16 w-16" />} title="Almost ready" body={`${couple}'s family is still preparing the app. Please open this link again soon.`} />
+        <Empty icon={<Monogram a={p.couple_one} b={p.couple_two} className="h-16 w-16" />} title={t("Almost ready")} body={t("{couple}'s family is still preparing the app. Please open this link again soon.", { couple })} />
       </main>
     );
 
@@ -124,7 +127,7 @@ export default function JoinPage() {
             <Namaste className="mx-auto mb-3 h-20 w-20 text-gold-light" />
             <p className="font-hindi text-4xl text-gold-light">स्वागत है</p>
             {greet && <p className="script foil mt-2 text-5xl">{greet}</p>}
-            <p className="mt-4 font-display text-xl italic text-primary-ink/80">to the wedding of {couple}</p>
+            <p className="mt-4 font-display text-xl italic text-primary-ink/80">{t("to the wedding of {couple}", { couple })}</p>
           </div>
         }
       >
@@ -132,12 +135,13 @@ export default function JoinPage() {
           className="flex h-full flex-col items-center overflow-y-auto px-5 pb-[max(env(safe-area-inset-bottom),22px)] pt-[max(env(safe-area-inset-top),28px)]"
           style={{ background: "radial-gradient(90% 60% at 50% 32%, rgba(42,6,16,.78), rgba(42,6,16,.35) 70%, transparent)" }}
         >
+          <div className="mb-3 flex w-full max-w-sm justify-end"><LangToggle dark /></div>
           <div className="scale-in flex flex-col items-center text-center text-primary-ink">
             <Monogram a={p.couple_one} b={p.couple_two} className="h-24 w-24" light />
-            <p className="kicker mt-5 !text-gold-light">You are invited</p>
-            <p className="mt-1.5 font-display text-lg italic text-primary-ink/90">{p.function_name ? `to the ${p.function_name} of` : "to the wedding of"}</p>
+            <p className="kicker mt-5 !text-gold-light">{t("You are invited")}</p>
+            <p className="mt-1.5 font-display text-lg italic text-primary-ink/90">{p.function_name ? t("to the {name} of", { name: t(p.function_name) }) : t("to the wedding of")}</p>
             <h1 className="script foil mt-1 text-[46px] leading-[1.1]">{p.couple_one}</h1>
-            <p className="font-display text-lg italic text-gold-light">and</p>
+            <p className="font-display text-lg italic text-gold-light">{t("and")}</p>
             <h1 className="script foil text-[46px] leading-[1.1]">{p.couple_two}</h1>
             <p className="mt-2 rounded-full bg-bg-deeper/60 px-4 py-1 text-sm text-primary-ink/90">{[weddingDates(p.starts_on, p.ends_on), p.city].filter(Boolean).join(" · ")}</p>
           </div>
@@ -151,22 +155,22 @@ export default function JoinPage() {
             }}
           >
             {p.link_role === "co_host" && (
-              <p className="mb-3 flex items-center gap-2 rounded-xl bg-gold-pale/60 px-3 py-2 text-sm text-ink"><IconCrown className="h-4 w-4 text-gold-deep" /> You&apos;re joining as a co-owner.</p>
+              <p className="mb-3 flex items-center gap-2 rounded-xl bg-gold-pale/60 px-3 py-2 text-sm text-ink"><IconCrown className="h-4 w-4 text-gold-deep" /> {t("You're joining as a co-owner.")}</p>
             )}
-            <p className="field-label">How should we greet you?</p>
+            <p className="field-label">{t("How should we greet you?")}</p>
             <div className="mb-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Title">
               {SALUTATIONS.map((s) => (
                 <button type="button" key={s || "none"} role="radio" aria-checked={sal === s} aria-pressed={sal === s} className="chip !min-h-[34px] !px-3" onClick={() => setSal(s)}>
-                  {s || "Just my name"}
+                  {s || t("Just my name")}
                 </button>
               ))}
             </div>
-            <input className="input" placeholder="Your name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus aria-label="Your name" />
+            <input className="input" placeholder={t("Your name")} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus aria-label="Your name" />
             {formError && <p className="mt-2 text-sm text-danger" role="alert">{formError}</p>}
-            <button className="btn btn-primary btn-block mt-4" disabled={busy}>{busy ? "Opening the doors…" : "Enter the celebration"}</button>
-            <p className="mt-3 text-center text-xs text-ink-soft">Only the family can see who has joined.</p>
+            <button className="btn btn-primary btn-block mt-4" disabled={busy}>{busy ? t("Opening the doors…") : t("Enter the celebration")}</button>
+            <p className="mt-3 text-center text-xs text-ink-soft">{t("Only the family can see who has joined.")}</p>
           </form>
-          <Link href="/signin" className="mt-4 text-xs text-primary-ink/60 underline">I&apos;m one of the hosts</Link>
+          <Link href="/signin" className="mt-4 text-xs text-primary-ink/60 underline">{t("I'm one of the hosts")}</Link>
         </div>
       </PalaceDoors>
       <InstallGuide open={install} couple={couple} onClose={go} />

@@ -9,6 +9,7 @@ import { Mandala } from "@/components/motifs/Mandala";
 import { LotusDivider } from "@/components/motifs/Ornaments";
 import { IconCheck, IconChevronLeft, IconInfo, IconX } from "@/components/motifs/Icons";
 import { countdown } from "@/lib/client/format";
+import { tr } from "@/lib/client/i18n";
 
 /* ---------------------------------------------------------------- spinner */
 
@@ -320,9 +321,9 @@ export function Countdown({ to, light = false }: { to: Date; light?: boolean }) 
   );
   return (
     <div className="flex justify-center gap-2.5" aria-label={`${c.days} days ${c.hours} hours ${c.minutes} minutes to go`}>
-      {cell(c.days, c.days === 1 ? "DAY" : "DAYS")}
-      {cell(c.hours, "HOURS")}
-      {cell(c.minutes, "MINUTES")}
+      {cell(c.days, tr(c.days === 1 ? "DAY" : "DAYS"))}
+      {cell(c.hours, tr("HOURS"))}
+      {cell(c.minutes, tr("MINUTES"))}
     </div>
   );
 }

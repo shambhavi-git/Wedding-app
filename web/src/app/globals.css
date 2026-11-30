@@ -407,6 +407,9 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.5; }
 .flame { transform-origin: 50% 90%; animation: flicker 1.6s ease-in-out infinite; }
 .glow { animation: glow 3.5s ease-in-out infinite; }
 .glow-ring { animation: pulse-ring 1.8s ease-out infinite; }
+/* Hindi: wide letter spacing breaks Devanagari words apart, so it's switched off. */
+html[lang="hi"] .kicker,
+html[lang="hi"] [class*="tracking-"] { letter-spacing: 0.01em !important; }
 /* Navigation progress bar */
 @keyframes nav-grow { from { width: 0; } 20% { width: 45%; } to { width: 88%; } }
 .nav-progress { width: 0; animation: nav-grow 2.4s cubic-bezier(0.1, 0.7, 0.3, 1) forwards; box-shadow: 0 0 8px var(--gold-light); }

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, friendly } from "@/lib/client/api";
 import { useBundle } from "@/lib/client/wedding";
+import { tr } from "@/lib/client/i18n";
 import { Sheet, useToast } from "@/components/ui/kit";
 import { IconCrown, IconChevronRight } from "@/components/motifs/Icons";
 
@@ -30,7 +31,7 @@ export function AdminInviteBanner() {
     try {
       await api(`/api/w/${b.wedding.id}/admin-invite`, { body });
       await b.refresh();
-      toast("You're an admin now. Welcome to the cockpit!");
+      toast(tr("You're an admin now. Welcome to the cockpit!"));
       router.push(`/w/${b.wedding.id}/admin`);
     } catch (e) {
       setError(friendly(e));
@@ -61,7 +62,7 @@ export function AdminInviteBanner() {
 
   async function send() {
     setError(null);
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return setError("Please enter a valid email address.");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return setError(tr("Please enter a valid email address."));
     setBusy(true);
     try {
       try {
@@ -69,7 +70,7 @@ export function AdminInviteBanner() {
         localStorage.removeItem("jh:auth-profile");
       } catch {}
       const r = await api<{ localCode?: string }>(`/api/w/${b.wedding.id}/admin-invite`, { body: { step: "email", email: email.trim().toLowerCase() } });
-      setHint(r.localCode ? `Test mode: your code is ${r.localCode}` : null);
+      setHint(r.localCode ? tr("Test mode: your code is {code}", { code: r.localCode }) : null);
       setStep("code");
     } catch (e) {
       setError(friendly(e));
@@ -84,31 +85,31 @@ export function AdminInviteBanner() {
       <button onClick={() => setOpen(true)} className="rise card-dark flex w-full items-center gap-3 p-4 text-left">
         <span className="grid h-12 w-12 flex-none place-items-center rounded-2xl bg-gold-light/15 text-gold-light"><IconCrown className="h-6 w-6" /></span>
         <span className="flex-1">
-          <span className="block font-display text-xl font-semibold text-primary-ink">You&apos;ve been made an admin</span>
-          <span className="text-sm text-primary-ink/80">Help {couple}&apos;s family run the app. Confirm your email to start.</span>
+          <span className="block font-display text-xl font-semibold text-primary-ink">{tr("You've been made an admin")}</span>
+          <span className="text-sm text-primary-ink/80">{tr("Help {couple}'s family run the app. Confirm your email to start.", { couple })}</span>
         </span>
         <IconChevronRight className="h-5 w-5 text-gold-light" />
       </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title="Become an admin">
+      <Sheet open={open} onClose={() => setOpen(false)} title={tr("Become an admin")}>
         {step === "email" ? (
           <>
-            <p className="-mt-2 mb-4 text-ink-soft">Admins sign in with their email, so the wedding stays safe. Your name and photos stay just as they are.</p>
-            <label className="label" htmlFor="ai-email">Your email</label>
+            <p className="-mt-2 mb-4 text-ink-soft">{tr("Admins sign in with their email, so the wedding stays safe. Your name and photos stay just as they are.")}</p>
+            <label className="label" htmlFor="ai-email">{tr("Your email")}</label>
             <input id="ai-email" className="input" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
             {error && <p className="mt-2 text-sm text-danger" role="alert">{error}</p>}
-            <button className="btn btn-primary btn-block mt-4" disabled={busy} onClick={() => void send()}>{busy ? "Sending…" : "Send me a code"}</button>
+            <button className="btn btn-primary btn-block mt-4" disabled={busy} onClick={() => void send()}>{busy ? tr("Sending…") : tr("Send me a code")}</button>
           </>
         ) : (
           <>
-            <p className="-mt-2 mb-4 text-ink-soft">We sent an email to <strong>{email}</strong>. Type the code from it, or just tap the link inside.</p>
+            <p className="-mt-2 mb-4 text-ink-soft">{tr("We sent an email to {email}. Type the code from it, or just tap the link inside.", { email })}</p>
             {hint && <p className="mb-3 rounded-xl bg-gold-pale/60 px-3 py-2 text-sm text-ink">{hint}</p>}
-            <label className="label" htmlFor="ai-code">Code</label>
+            <label className="label" htmlFor="ai-code">{tr("Code")}</label>
             <input id="ai-code" className="input text-center text-2xl tracking-[0.4em]" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
             {error && <p className="mt-2 text-sm text-danger" role="alert">{error}</p>}
             <button className="btn btn-primary btn-block mt-4" disabled={busy || code.length < 6} onClick={() => void finish({ step: "code", email: email.trim().toLowerCase(), code })}>
-              {busy ? "Confirming…" : "Confirm and become admin"}
+              {busy ? tr("Confirming…") : tr("Confirm and become admin")}
             </button>
-            <button className="btn btn-ghost btn-block mt-2" onClick={() => { setStep("email"); setCode(""); setError(null); }}>Use a different email</button>
+            <button className="btn btn-ghost btn-block mt-2" onClick={() => { setStep("email"); setCode(""); setError(null); }}>{tr("Use a different email")}</button>
           </>
         )}
       </Sheet>

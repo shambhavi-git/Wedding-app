@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBundle } from "@/lib/client/wedding";
+import { tr } from "@/lib/client/i18n";
 import { enqueue, useUploadQueue } from "@/lib/client/uploads";
 import { functionForTime } from "@/lib/client/timing";
 import { isAdmin, sectionLive } from "@/lib/client/types";
@@ -128,7 +129,7 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
     setTimeout(() => setFlash(false), 180);
     navigator.vibrate?.(12);
     const blob = await grab();
-    if (!blob) return toast("The camera isn't ready yet - try again.", "error");
+    if (!blob) return toast(tr("The camera isn't ready yet - try again."), "error");
     const url = URL.createObjectURL(blob);
     setShots((s) => [url, ...s].slice(0, 6));
     setSent((n) => n + 1);
@@ -140,7 +141,7 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
     const list = Array.from(files);
     await enqueue(b.wedding.id, list, { functionId: fnId, fromCamera });
     setSent((n) => n + list.length);
-    toast(list.length === 1 ? "Added to the gallery" : `${list.length} photos added to the gallery`);
+    toast(list.length === 1 ? tr("Added to the gallery") : tr("{n} photos added to the gallery", { n: list.length }));
   }
 
   if (!open) return null;
@@ -166,7 +167,7 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
           )}
           <button onClick={() => setPicker(true)} className="mt-2 flex max-w-[220px] items-center gap-1.5 rounded-full bg-black/35 px-3.5 py-1.5 text-[13px] ring-1 ring-gold-light/40 backdrop-blur" aria-label="Change function">
             {auto?.id === fnId && <IconSparkle className="h-3.5 w-3.5 flex-none text-gold-light" />}
-            <span className="truncate">{chosen ? `Saving to ${chosen.name}` : "Pick a function"}</span>
+            <span className="truncate">{chosen ? tr("Saving to {name}", { name: tr(chosen.name) }) : tr("Pick a function")}</span>
           </button>
         </div>
         {canTorch ? (
@@ -183,21 +184,21 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
         {status === "live" && <ViewfinderFrame />}
         {flash && <div className="absolute inset-0 bg-white" style={{ animation: "fade 0.18s ease reverse" }} />}
         {full ? (
-          <Overlay title="Photo space is full" body={isAdmin(b.me) ? `This wedding has used all ${cap} photos in its pack. Add more space from Pack & payments.` : "This wedding's photo space is full. Please let the family know - they can add more."}>
+          <Overlay title={tr("Photo space is full")} body={isAdmin(b.me) ? `This wedding has used all ${cap} photos in its pack. Add more space from Pack & payments.` : tr("This wedding's photo space is full. Please let the family know - they can add more.")}>
             {isAdmin(b.me) && <a href={`/w/${b.wedding.id}/admin/billing`} className="btn btn-gold mt-5">Add photo space</a>}
           </Overlay>
         ) : !gallery || !b.functions.length ? (
-          <Overlay title={!gallery ? "The gallery isn't open yet" : "No functions yet"} body={!gallery ? "The family hasn't opened the photo gallery." : "The gallery opens once the family adds the functions."} />
+          <Overlay title={!gallery ? tr("The gallery isn't open yet") : tr("No functions yet")} body={!gallery ? tr("The family hasn't opened the photo gallery.") : tr("The gallery opens once the family adds the functions.")} />
         ) : status === "starting" ? (
-          <Overlay title="Opening the camera…" />
+          <Overlay title={tr("Opening the camera…")} />
         ) : status === "denied" ? (
-          <Overlay title="Allow the camera" body="Your phone asked for permission and it was turned off. Allow camera access for this site in your browser settings - or use your phone's camera instead.">
-            <button className="btn btn-gold mt-5" onClick={() => nativeRef.current?.click()}><IconCamera className="h-5 w-5" /> Use phone camera</button>
-            <button className="mt-3 text-sm text-white/80 underline" onClick={() => void start()}>Try again</button>
+          <Overlay title={tr("Allow the camera")} body={tr("Your phone asked for permission and it was turned off. Allow camera access for this site in your browser settings - or use your phone's camera instead.")}>
+            <button className="btn btn-gold mt-5" onClick={() => nativeRef.current?.click()}><IconCamera className="h-5 w-5" /> {tr("Use phone camera")}</button>
+            <button className="mt-3 text-sm text-white/80 underline" onClick={() => void start()}>{tr("Try again")}</button>
           </Overlay>
         ) : status === "unavailable" ? (
-          <Overlay title="Use your phone's camera" body="This browser can't show the camera inside the app.">
-            <button className="btn btn-gold mt-5" onClick={() => nativeRef.current?.click()}><IconCamera className="h-5 w-5" /> Open camera</button>
+          <Overlay title={tr("Use your phone's camera")} body={tr("This browser can't show the camera inside the app.")}>
+            <button className="btn btn-gold mt-5" onClick={() => nativeRef.current?.click()}><IconCamera className="h-5 w-5" /> {tr("Open camera")}</button>
           </Overlay>
         ) : null}
         {sent > 0 && (
@@ -233,11 +234,11 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
       {picker && (
         <div className="absolute inset-0 z-20 flex flex-col justify-end bg-black/60" onClick={() => setPicker(false)}>
           <div className="jaali sheet rounded-t-[28px] px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-4" onClick={(e) => e.stopPropagation()}>
-            <p className="mb-3 font-display text-2xl text-gold-light">Which function?</p>
+            <p className="mb-3 font-display text-2xl text-gold-light">{tr("Which function?")}</p>
             <div className="space-y-2">
               {b.functions.map((f) => (
                 <button key={f.id} onClick={() => { setFnId(f.id); setPicker(false); }} className={`flex w-full items-center justify-between rounded-2xl px-4 py-3.5 text-left ${f.id === fnId ? "bg-gold-light text-bg-deeper" : "bg-white/8 text-primary-ink"}`}>
-                  <span className="font-display text-xl">{f.name}</span>
+                  <span className="font-display text-xl">{tr(f.name)}</span>
                   {auto?.id === f.id && <span className="text-xs">happening now</span>}
                 </button>
               ))}

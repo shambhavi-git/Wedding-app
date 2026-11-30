@@ -1,5 +1,6 @@
 "use client";
 
+import { tr } from "@/lib/client/i18n";
 import { useEffect, useState, type ReactNode } from "react";
 import { ArchFrame } from "@/components/motifs/Ornaments";
 import { Mandala } from "@/components/motifs/Mandala";
@@ -63,7 +64,7 @@ export function WelcomeSplash({ name, couple, onDone }: { name: string; couple: 
             <Namaste className="mx-auto mb-3 h-20 w-20 text-gold-light" />
             <p className="font-hindi text-4xl text-gold-light">स्वागत है</p>
             {name && <p className="script foil mt-2 text-5xl">{name}</p>}
-            <p className="mt-4 font-display text-xl italic text-primary-ink/80">to the wedding of {couple}</p>
+            <p className="mt-4 font-display text-xl italic text-primary-ink/80">{tr("to the wedding of {couple}", { couple })}</p>
           </div>
         }
       />

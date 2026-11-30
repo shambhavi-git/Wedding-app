@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useBundle } from "@/lib/client/wedding";
 import { sectionLive } from "@/lib/client/types";
 import { dayLabel, timeLabel } from "@/lib/client/format";
+import { useT } from "@/lib/client/i18n";
 import { MenuCard } from "@/components/app/MenuCard";
 import { CameraSheet } from "@/components/app/CameraSheet";
 import { PhotoStrip } from "@/components/app/Gallery";
@@ -17,11 +18,12 @@ export default function FunctionPage() {
   const b = useBundle();
   const f = b.functions.find((x) => x.id === fid);
   const [camera, setCamera] = useState(false);
+  const { t } = useT();
   if (!f)
     return (
       <main className="px-4">
-        <BackHeader title="Not found" back={`/w/${b.wedding.id}/itinerary`} />
-        <Empty icon={<IconCalendar className="h-8 w-8" />} title="This function isn't available" body="It may have been changed by the family." />
+        <BackHeader title={t("Not found")} back={`/w/${b.wedding.id}/itinerary`} />
+        <Empty icon={<IconCalendar className="h-8 w-8" />} title={t("This function isn't available")} body={t("It may have been changed by the family.")} />
       </main>
     );
   const v = b.venues.find((x) => x.id === f.venue_id);
@@ -30,13 +32,13 @@ export default function FunctionPage() {
 
   return (
     <main className="page pb-6">
-      <BackHeader kicker={f.starts_at ? dayLabel(f.starts_at) : "Date to be announced"} title={f.name} back={`/w/${b.wedding.id}/itinerary`} />
+      <BackHeader kicker={f.starts_at ? dayLabel(f.starts_at) : t("Date to be announced")} title={t(f.name)} back={`/w/${b.wedding.id}/itinerary`} />
       <div className="space-y-4 px-4">
         <div className="card-royal space-y-3 p-5">
           {f.starts_at && (
             <p className="flex items-center gap-3 text-[17px]">
               <IconClock className="h-5 w-5 text-gold" />
-              {timeLabel(f.starts_at)}{f.ends_at ? ` – ${timeLabel(f.ends_at)}` : " onwards"}
+              {timeLabel(f.starts_at)}{f.ends_at ? ` – ${timeLabel(f.ends_at)}` : ` ${t("onwards")}`}
             </p>
           )}
           {f.dress_code && (
@@ -48,7 +50,7 @@ export default function FunctionPage() {
         {v && (
           <div className="card overflow-hidden">
             <div className="jaali px-5 py-4">
-              <p className="font-royal text-[10px] tracking-[0.3em] text-gold-light">VENUE</p>
+              <p className="font-royal text-[10px] tracking-[0.3em] text-gold-light">{t("VENUE")}</p>
               <p className="mt-1 font-display text-2xl font-semibold text-primary-ink">{v.name}</p>
             </div>
             <div className="p-5">
@@ -56,7 +58,7 @@ export default function FunctionPage() {
               {v.notes && <p className="mt-2 text-sm text-ink-soft">{v.notes}</p>}
               {mapUrl && (
                 <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-block mt-4">
-                  <IconMap className="h-5 w-5" /> Open in Maps
+                  <IconMap className="h-5 w-5" /> {t("Open in Maps")}
                 </a>
               )}
             </div>
@@ -68,12 +70,12 @@ export default function FunctionPage() {
         {sectionLive(b, "gallery") && (
           <section className="pt-2">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-display text-2xl font-semibold text-primary">Photos</h2>
-              <Link href={`/w/${b.wedding.id}/gallery?f=${f.id}`} className="text-sm text-primary underline">See all</Link>
+              <h2 className="font-display text-2xl font-semibold text-primary">{t("Photos")}</h2>
+              <Link href={`/w/${b.wedding.id}/gallery?f=${f.id}`} className="text-sm text-primary underline">{t("See all")}</Link>
             </div>
             <PhotoStrip functionId={f.id} />
             <button className="btn btn-primary btn-block mt-4" onClick={() => setCamera(true)}>
-              <IconCamera className="h-5 w-5" /> Add photos to {f.name}
+              <IconCamera className="h-5 w-5" /> {t("Add photos to {name}", { name: t(f.name) })}
             </button>
           </section>
         )}

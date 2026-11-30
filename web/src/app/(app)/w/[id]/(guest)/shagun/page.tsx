@@ -5,6 +5,7 @@ import { api, friendly } from "@/lib/client/api";
 import { useBundle, getSalutation } from "@/lib/client/wedding";
 import { sectionLive, type Goal } from "@/lib/client/types";
 import { rupees } from "@/lib/packs";
+import { useT } from "@/lib/client/i18n";
 import { Diya, Empty, QR, Sheet, useToast } from "@/components/ui/kit";
 import { CornerFlourish, LotusDivider } from "@/components/motifs/Ornaments";
 import { Mandala } from "@/components/motifs/Mandala";
@@ -23,6 +24,7 @@ type Note = { id: string; goal_id: string | null; goal_title: string | null; amo
 export default function Shagun() {
   const b = useBundle();
   const toast = useToast();
+  const { t: tt } = useT();
   const [target, setTarget] = useState<Goal | "blessing" | null>(null);
   const [amount, setAmount] = useState<number | null>(110000);
   const [custom, setCustom] = useState("");
@@ -56,7 +58,7 @@ export default function Shagun() {
   if (!sectionLive(b, "shagun") || !b.shagun)
     return (
       <main className="page px-4 pt-16">
-        <Empty icon={<IconGift className="h-8 w-8" />} title="Shagun" body="The couple hasn't set this up." />
+        <Empty icon={<IconGift className="h-8 w-8" />} title={tt("Shagun")} body={tt("The couple hasn't set this up.")} />
       </main>
     );
 
@@ -106,7 +108,7 @@ export default function Shagun() {
   async function confirm(ok: boolean) {
     if (!pending) return;
     if (!ok) await api(`/api/w/${b.wedding.id}/shagun/notes/${pending.id}`, { method: "DELETE" }).catch(() => {});
-    toast(ok ? `Thank you, ${b.me.display_name.split(" ")[0]}. ${couple} will see your blessing.` : "No problem - nothing was recorded.");
+    toast(ok ? tt("Thank you, {name}. {couple} will see your blessing.", { name: b.me.display_name.split(" ")[0], couple }) : tt("No problem - nothing was recorded."));
     setPending(null);
     setAskDone(false);
     setFallback(false);
@@ -120,14 +122,14 @@ export default function Shagun() {
       <section className="card-dark relative mt-6 overflow-hidden px-6 pb-6 pt-7 text-center">
         <Mandala className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 text-gold-light/10 slow-spin" />
         <Diya className="mx-auto h-16 w-16" />
-        <p className="kicker mt-2 !text-gold-light">With your blessings</p>
-        <h1 className="mt-1 font-display text-[34px] font-semibold leading-tight text-primary-ink">Send a shagun</h1>
+        <p className="kicker mt-2 !text-gold-light">{tt("With your blessings")}</p>
+        <h1 className="mt-1 font-display text-[34px] font-semibold leading-tight text-primary-ink">{tt("Send a shagun")}</h1>
         <p className="mx-auto mt-2 max-w-xs text-[15px] text-primary-ink/80">
-          {s.note || `Straight to ${couple}, through your own UPI app. Just enter your PIN.`}
+          {s.note || tt("Straight to {couple}, through your own UPI app. Just enter your PIN.", { couple })}
         </p>
-        <button className="btn btn-gold btn-block mt-5 text-[17px]" onClick={() => open("blessing")}>Choose an amount</button>
+        <button className="btn btn-gold btn-block mt-5 text-[17px]" onClick={() => open("blessing")}>{tt("Choose an amount")}</button>
         {s.show_progress && blessers > 0 && (
-          <p className="mt-3 text-sm text-gold-light">{blessers} {blessers === 1 ? "guest has" : "guests have"} blessed the couple</p>
+          <p className="mt-3 text-sm text-gold-light">{tt(blessers === 1 ? "{n} guest has blessed the couple" : "{n} guests have blessed the couple", { n: blessers })}</p>
         )}
       </section>
 
@@ -135,8 +137,8 @@ export default function Shagun() {
       {b.goals.length > 0 && (
         <section className="mt-10">
           <div className="text-center">
-            <p className="kicker">Or help with something special</p>
-            <h2 className="title mt-1 text-[30px]">Their dreams</h2>
+            <p className="kicker">{tt("Or help with something special")}</p>
+            <h2 className="title mt-1 text-[30px]">{tt("Their dreams")}</h2>
             <LotusDivider className="mx-auto mt-2 h-5 w-36 text-gold" />
           </div>
           <div className="mt-5 space-y-4">
@@ -163,17 +165,17 @@ export default function Shagun() {
                       ) : null}
                       <div className="mt-2 flex items-baseline justify-between text-sm">
                         <span className="font-semibold text-primary">
-                          {s.show_progress ? (t ? `${rupees(t.total_paise)} contributed` : "Be the first") : ""}
+                          {s.show_progress ? (t ? tt("{amount} contributed", { amount: rupees(t.total_paise) }) : tt("Be the first")) : ""}
                         </span>
                         <span className="text-ink-soft">
-                          {g.target_paise ? `needs ${rupees(g.target_paise)}` : ""}
-                          {s.show_progress && t ? ` · ${t.givers} ${t.givers === 1 ? "guest" : "guests"}` : ""}
+                          {g.target_paise ? tt("needs {amount}", { amount: rupees(g.target_paise) }) : ""}
+                          {s.show_progress && t ? ` · ${tt(t.givers === 1 ? "{n} guest" : "{n} guests", { n: t.givers })}` : ""}
                         </span>
                       </div>
                     </div>
                   )}
                   <span className="mt-4 flex items-center justify-center gap-1 rounded-full bg-primary/5 py-2.5 text-[15px] font-medium text-primary ring-1 ring-primary/15">
-                    Contribute <IconChevronRight className="h-4 w-4" />
+                    {tt("Contribute")} <IconChevronRight className="h-4 w-4" />
                   </span>
                 </button>
               );
@@ -184,14 +186,14 @@ export default function Shagun() {
 
       {mine.length > 0 && (
         <section className="mt-10">
-          <h2 className="kicker mb-3 text-center">Your blessings</h2>
+          <h2 className="kicker mb-3 text-center">{tt("Your blessings")}</h2>
           <div className="space-y-2">
             {mine.map((n) => (
               <div key={n.id} className="card flex items-center gap-3 px-4 py-3 text-[15px]">
                 <IconCheck className="h-5 w-5 flex-none text-success" />
                 <span className="min-w-0 flex-1">
-                  <span className="font-semibold text-primary">{n.amount_paise ? rupees(n.amount_paise) : "Blessing"}</span>
-                  <span className="text-ink-soft"> · {n.goal_title ?? "for the couple"}</span>
+                  <span className="font-semibold text-primary">{n.amount_paise ? rupees(n.amount_paise) : tt("Blessing")}</span>
+                  <span className="text-ink-soft"> · {n.goal_title ?? tt("for the couple")}</span>
                   {n.message && <span className="block truncate italic text-ink-soft">“{n.message}”</span>}
                 </span>
               </div>
@@ -201,16 +203,16 @@ export default function Shagun() {
       )}
 
       <p className="mx-auto mt-8 max-w-xs pb-4 text-center text-xs text-ink-faint">
-        Paid by UPI directly to {s.payee_name} ({s.upi_id}). We never receive or hold your money.
-        {s.show_progress && blessingTotal > 0 ? " Totals show what guests have sent through the app." : ""}
+        {tt("Paid by UPI directly to {name} ({upi}). We never receive or hold your money.", { name: s.payee_name, upi: s.upi_id })}
+        {s.show_progress && blessingTotal > 0 ? ` ${tt("Totals show what guests have sent through the app.")}` : ""}
       </p>
 
       {/* ------------------------------------------------ amount sheet */}
-      <Sheet open={target !== null} onClose={() => setTarget(null)} title={goal ? goal.title : `For ${couple}`}>
+      <Sheet open={target !== null} onClose={() => setTarget(null)} title={goal ? goal.title : tt("For {couple}", { couple })}>
         <div className="mb-4 flex items-baseline justify-center gap-1 rounded-3xl bg-surface py-5 ring-1 ring-line">
           <span className="font-display text-3xl text-ink-soft">₹</span>
           <input
-            aria-label="Amount in rupees"
+            aria-label={tt("Amount in rupees")}
             inputMode="numeric"
             className="w-44 bg-transparent text-center font-display text-5xl font-semibold text-primary outline-none"
             value={custom || (amount ? String(amount / 100) : "")}
@@ -227,29 +229,29 @@ export default function Shagun() {
             </button>
           ))}
         </div>
-        <input className="input mb-4" maxLength={200} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Add a few words for them (optional)" aria-label="Message" />
+        <input className="input mb-4" maxLength={200} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={tt("Add a few words for them (optional)")} aria-label={tt("Message")} />
         <button className="btn btn-gold btn-block text-[17px]" disabled={busy || !paise || paise < 100} onClick={() => void continueToUpi()}>
-          {busy ? "Opening UPI…" : `Pay ${paise ? rupees(paise) : ""} with UPI`}
+          {busy ? tt("Opening UPI…") : tt("Pay {amount} with UPI", { amount: paise ? rupees(paise) : "" })}
         </button>
-        <p className="mt-3 text-center text-sm text-ink-soft">Opens Google Pay, PhonePe, Paytm or your bank&apos;s app with everything filled in.</p>
+        <p className="mt-3 text-center text-sm text-ink-soft">{tt("Opens Google Pay, PhonePe, Paytm or your bank's app with everything filled in.")}</p>
       </Sheet>
 
       {/* ------------------------------------------------ no UPI app on this device */}
-      <Sheet open={fallback && Boolean(pending)} onClose={() => { setFallback(false); setAskDone(true); }} title="Pay from your phone">
-        <p className="-mt-1 mb-4 text-ink-soft">Scan this with any UPI app - the amount and the couple&apos;s details are filled in.</p>
+      <Sheet open={fallback && Boolean(pending)} onClose={() => { setFallback(false); setAskDone(true); }} title={tt("Pay from your phone")}>
+        <p className="-mt-1 mb-4 text-ink-soft">{tt("Scan this with any UPI app - the amount and the couple's details are filled in.")}</p>
         <div className="mx-auto w-fit rounded-3xl bg-surface p-3 ring-1 ring-line">{pending && <QR value={pending.link} size={210} />}</div>
         <p className="mt-3 text-center font-display text-xl text-primary">{s.upi_id}</p>
-        <button className="mx-auto mt-1 flex items-center gap-1.5 text-sm text-primary" onClick={async () => { await navigator.clipboard?.writeText(s.upi_id).catch(() => {}); toast("UPI ID copied"); }}>
-          <IconCopy className="h-4 w-4" /> Copy UPI ID
+        <button className="mx-auto mt-1 flex items-center gap-1.5 text-sm text-primary" onClick={async () => { await navigator.clipboard?.writeText(s.upi_id).catch(() => {}); toast(tt("UPI ID copied")); }}>
+          <IconCopy className="h-4 w-4" /> {tt("Copy UPI ID")}
         </button>
-        <button className="btn btn-primary btn-block mt-5" onClick={() => { setFallback(false); setAskDone(true); }}>I&apos;ve paid</button>
+        <button className="btn btn-primary btn-block mt-5" onClick={() => { setFallback(false); setAskDone(true); }}>{tt("I've paid")}</button>
       </Sheet>
 
       {/* ------------------------------------------------ back from UPI */}
-      <Sheet open={askDone && Boolean(pending)} onClose={() => void confirm(true)} title="Did it go through?">
-        <p className="-mt-1 mb-5 text-ink-soft">{pending ? rupees(pending.amount) : ""} to {s.payee_name}</p>
-        <button className="btn btn-primary btn-block" onClick={() => void confirm(true)}><IconCheck className="h-5 w-5" /> Yes, it&apos;s paid</button>
-        <button className="btn btn-ghost btn-block mt-2" onClick={() => void confirm(false)}>No, it didn&apos;t go through</button>
+      <Sheet open={askDone && Boolean(pending)} onClose={() => void confirm(true)} title={tt("Did it go through?")}>
+        <p className="-mt-1 mb-5 text-ink-soft">{tt("{amount} to {name}", { amount: pending ? rupees(pending.amount) : "", name: s.payee_name })}</p>
+        <button className="btn btn-primary btn-block" onClick={() => void confirm(true)}><IconCheck className="h-5 w-5" /> {tt("Yes, it's paid")}</button>
+        <button className="btn btn-ghost btn-block mt-2" onClick={() => void confirm(false)}>{tt("No, it didn't go through")}</button>
       </Sheet>
     </main>
   );

@@ -18,13 +18,14 @@ What's left before launch, and who it's waiting on. Newest decisions at the top 
 
 | # | What | Status |
 |---|------|--------|
-| 1 | Hindi version of the guest app | Next |
-| 2 | Move photo storage to Cloudflare R2 | Once item 5 above is ready |
-| 3 | Connect Brevo for sign-in emails | Once item 2 above is ready |
-| 4 | Turn off test payments at launch | Automatic once Razorpay keys are added |
+| 1 | Move photo storage to Cloudflare R2 | Once item 5 above is ready |
+| 2 | Connect Brevo for sign-in emails | Once item 2 above is ready |
+| 3 | Turn off test payments at launch | Automatic once Razorpay keys are added |
 
 ## Done recently
 
+- Hindi guest app: English / हिंदी switch on the guest home, join page and "You" page; Hindi dates, function names, meals; CI fails if a guest phrase has no Hindi.
+- Speed: screens preload, visited screens stay ready, tap progress bar, quicker animations, no tap delay (2-7x faster taps on a mid-range phone).
 - Laptop "open on your phone" QR now signs the phone in (one-time code, 3 minutes).
 - A signed-out phone goes to sign-in and comes back to the wedding.
 - Function editor: Save closes it and offers to add the menu; functions without a menu show a glowing "Add menu".

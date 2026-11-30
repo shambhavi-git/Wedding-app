@@ -6,6 +6,7 @@ import { api, friendly } from "@/lib/client/api";
 import { useBundle } from "@/lib/client/wedding";
 import { isAdmin } from "@/lib/client/types";
 import { seenKey, type ChatMessage } from "@/lib/client/chat";
+import { useT } from "@/lib/client/i18n";
 import { timeLabel, shortDay } from "@/lib/client/format";
 import { Sheet, Spinner, Toggle, useConfirm, useToast } from "@/components/ui/kit";
 import { PeoplePicker } from "@/components/app/PeoplePicker";
@@ -21,6 +22,7 @@ export default function ChatRoom({ params }: { params: Promise<{ rid: string }> 
   const toast = useToast();
   const { confirm, node: confirmNode } = useConfirm();
   const admin = isAdmin(b.me);
+  const { t } = useT();
   const url = `/api/w/${b.wedding.id}/chat/${rid}`;
   const [room, setRoom] = useState<RoomInfo | null>(null);
   const [msgs, setMsgs] = useState<ChatMessage[]>([]);
@@ -149,9 +151,9 @@ export default function ChatRoom({ params }: { params: Promise<{ rid: string }> 
       <header className="safe-top z-10 flex items-center gap-2 border-b border-line-soft bg-surface px-2 pb-2">
         <Link href={back} aria-label="Back to chats" className="grid h-11 w-11 place-items-center rounded-full text-primary"><IconChevronLeft className="h-6 w-6" /></Link>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-display text-[22px] font-semibold leading-tight text-primary">{room?.name ?? "Chat"}</h1>
+          <h1 className="truncate font-display text-[22px] font-semibold leading-tight text-primary">{room ? (room.kind === "group" ? room.name : t(room.name)) : t("Chat")}</h1>
           <p className="truncate text-xs text-ink-soft">
-            {room?.kind === "announcements" ? (room.posting === "admins" ? "Everyone reads · admins post" : "Everyone reads and posts") : room?.kind === "admins" ? "Only admins" : `${members.length} people`}
+            {room?.kind === "announcements" ? (room.posting === "admins" ? t("Everyone reads · admins post") : t("Everyone reads and posts")) : room?.kind === "admins" ? t("Only admins") : t("{n} people", { n: members.length })}
           </p>
         </div>
         {admin && room && room.kind !== "admins" && (
@@ -171,7 +173,7 @@ export default function ChatRoom({ params }: { params: Promise<{ rid: string }> 
           <div className="py-16"><Spinner /></div>
         ) : !msgs.length ? (
           <p className="mx-auto mt-16 max-w-xs text-center font-display text-lg italic text-ink-soft">
-            {room.kind === "announcements" ? "News from the family will appear here." : "Say hello to start the conversation."}
+            {room.kind === "announcements" ? t("News from the family will appear here.") : t("Say hello to start the conversation.")}
           </p>
         ) : (
           <ol className="space-y-1.5">
@@ -213,7 +215,7 @@ export default function ChatRoom({ params }: { params: Promise<{ rid: string }> 
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer: fine)").matches) { e.preventDefault(); void send(); } }}
-            placeholder={room.kind === "announcements" ? "Write an announcement…" : "Message"}
+            placeholder={room.kind === "announcements" ? t("Write an announcement…") : t("Message")}
             aria-label="Message"
           />
           <button type="submit" disabled={sending || !text.trim()} aria-label="Send" className="grid h-12 w-12 flex-none place-items-center rounded-full bg-primary text-gold-light disabled:opacity-50">
@@ -221,7 +223,7 @@ export default function ChatRoom({ params }: { params: Promise<{ rid: string }> 
           </button>
         </form>
       ) : (
-        <p className="border-t border-line-soft bg-surface px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3 text-center text-sm text-ink-soft">Only admins post here.</p>
+        <p className="border-t border-line-soft bg-surface px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3 text-center text-sm text-ink-soft">{t("Only admins post here.")}</p>
       ))}
       {admin && msgs.length > 0 && <p className="sr-only">Admins: double-tap or long-press a message to remove it.</p>}
 
