@@ -88,7 +88,7 @@ export default function Plan() {
               const menus = b.menus.filter((m) => m.function_id === f.id).length;
               return (
                 <li key={f.id}>
-                  <Link href={`${base}/plan/${f.id}`} className="flex items-center gap-3 px-4 py-4 active:bg-gold-pale/30">
+                  <Link href={`${base}/plan/${f.id}`} prefetch={true} className="flex items-center gap-3 px-4 py-4 active:bg-gold-pale/30">
                     <div className="min-w-0 flex-1">
                       <p className="font-display text-[22px] font-semibold leading-tight text-primary">{f.name}</p>
                       <p className="text-sm text-ink-soft">{f.starts_at ? `${dayLabel(f.starts_at)} · ${timeLabel(f.starts_at)}` : "Date and time to add"}</p>

@@ -77,7 +77,7 @@ export default function GuestLayout({ children }: { children: ReactNode }) {
             const active = t.href === base ? path === base : path.startsWith(t.href);
             return (
               <li key={t.href}>
-                <Link href={t.href} aria-current={active ? "page" : undefined} className={`flex min-w-[58px] flex-col items-center gap-0.5 rounded-2xl px-2 py-1.5 transition-colors ${active ? "text-primary" : "text-ink-soft"}`}>
+                <Link href={t.href} prefetch={true} aria-current={active ? "page" : undefined} className={`flex min-w-[58px] flex-col items-center gap-0.5 rounded-2xl px-2 py-1.5 transition-colors ${active ? "text-primary" : "text-ink-soft"}`}>
                   <t.icon className={`h-6 w-6 ${active ? "text-primary" : ""}`} />
                   <span className={`text-[11px] ${active ? "font-semibold" : ""}`}>{t.label}</span>
                   <span className={`h-1 w-1 rounded-full ${active ? "bg-gold" : "bg-transparent"}`} />

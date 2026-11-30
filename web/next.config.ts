@@ -5,6 +5,12 @@ const nextConfig: NextConfig = {
   // comes from Route Handlers that run as the signed-in user.
   serverExternalPackages: ["@electric-sql/pglite", "postgres"],
   poweredByHeader: false,
+  experimental: {
+    // Screens already opened stay ready for 5 minutes, so moving back and
+    // forth between tabs never waits for the server (the data itself refreshes
+    // in the background from the app's own cache).
+    staleTimes: { dynamic: 300, static: 600 },
+  },
   turbopack: {
     rules: {
       "*.css": {

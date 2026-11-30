@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { NavProgress } from "@/components/shell/NavProgress";
 import type { Metadata, Viewport } from "next";
 import { Cinzel, Cormorant_Garamond, Great_Vibes, Lora, Tiro_Devanagari_Hindi } from "next/font/google";
 import { ToastProvider } from "@/components/ui/kit";
@@ -32,6 +34,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${cormorant.variable} ${cinzel.variable} ${lora.variable} ${vibes.variable} ${tiro.variable} antialiased`}>
       <body>
+        <Suspense>
+          <NavProgress />
+        </Suspense>
         <ToastProvider>{children}</ToastProvider>
         <ServiceWorker />
       </body>
