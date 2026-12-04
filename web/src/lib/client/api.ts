@@ -77,6 +77,7 @@ const MESSAGES: Record<string, string> = {
   order_closed: "This payment can't be changed any more. Please start a new one.",
   utr_already_used: "That UPI transaction ID has already been used. Please check the 12 digits on your receipt.",
   invalid_utr: "The UPI transaction ID has 12 digits - you'll find it on the payment receipt.",
+  founder_needs_real_code: "Founder accounts need a real code from the email.",
   test_mode_off: "Real payments are on, so test resets are switched off.",
   has_real_payments: "This wedding has real payments, so it can't be reset.",
   room_not_found: "That chat isn't available.",

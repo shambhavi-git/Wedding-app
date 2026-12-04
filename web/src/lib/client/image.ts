@@ -31,7 +31,7 @@ async function decode(file: Blob): Promise<ImageBitmap | HTMLImageElement> {
   }
 }
 
-function draw(src: ImageBitmap | HTMLImageElement, edge: number, quality: number): Promise<{ blob: Blob; w: number; h: number }> {
+function draw(src: ImageBitmap | HTMLImageElement, edge: number, quality: number, mirror = false): Promise<{ blob: Blob; w: number; h: number }> {
   const sw = "naturalWidth" in src ? src.naturalWidth : src.width;
   const sh = "naturalHeight" in src ? src.naturalHeight : src.height;
   const scale = Math.min(1, edge / Math.max(sw, sh));
@@ -42,13 +42,81 @@ function draw(src: ImageBitmap | HTMLImageElement, edge: number, quality: number
   canvas.height = h;
   const ctx = canvas.getContext("2d")!;
   ctx.imageSmoothingQuality = "high";
+  if (mirror) {
+    ctx.translate(w, 0);
+    ctx.scale(-1, 1);
+  }
   ctx.drawImage(src, 0, 0, w, h);
   return new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve({ blob: b, w, h }) : reject(new Error("encode_failed"))), "image/jpeg", quality),
   );
 }
 
+// ---------------------------------------------------------------- background worker
+
+type WorkerOut = { id: number; ok: true; full: Blob; thumb: Blob; width: number; height: number } | { id: number; ok: false; error: string };
+let worker: Worker | null = null;
+let workerBroken = false;
+let seq = 0;
+const pending = new Map<number, (r: WorkerOut) => void>();
+
+function getWorker(): Worker | null {
+  if (workerBroken || typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined") return null;
+  if (!worker) {
+    try {
+      worker = new Worker(new URL("./photo.worker.ts", import.meta.url), { type: "module" });
+      worker.onmessage = (e: MessageEvent<WorkerOut>) => {
+        pending.get(e.data.id)?.(e.data);
+        pending.delete(e.data.id);
+      };
+      worker.onerror = () => {
+        workerBroken = true;
+        for (const [id, done] of pending) done({ id, ok: false, error: "worker_failed" });
+        pending.clear();
+        worker = null;
+      };
+    } catch {
+      workerBroken = true;
+      return null;
+    }
+  }
+  return worker;
+}
+
+function viaWorker(source: Blob | ImageBitmap, mirror: boolean): Promise<Processed> | null {
+  const w = getWorker();
+  if (!w) return null;
+  const id = ++seq;
+  return new Promise((resolve, reject) => {
+    pending.set(id, (r) => (r.ok ? resolve({ full: r.full, thumb: r.thumb, width: r.width, height: r.height }) : reject(new Error(r.error))));
+    w.postMessage({ id, source, mirror }, source instanceof ImageBitmap ? [source] : []);
+  });
+}
+
+/**
+ * A camera frame, straight from the live viewfinder: copying the frame is
+ * instant, resizing and encoding happen in the background worker.
+ */
+export async function processFrame(video: HTMLVideoElement, mirror: boolean): Promise<Processed> {
+  const bmp = await createImageBitmap(video);
+  const p = viaWorker(bmp, mirror);
+  if (p) return p;
+  // Older phones without a background canvas: encode here.
+  const full = await draw(bmp, LONG_EDGE, 0.86, mirror);
+  const thumb = await draw(bmp, THUMB_EDGE, 0.78, mirror);
+  bmp.close();
+  return { full: full.blob, thumb: thumb.blob, width: full.w, height: full.h };
+}
+
 export async function processPhoto(file: Blob): Promise<Processed> {
+  const p = viaWorker(file, false);
+  if (p) {
+    try {
+      return await p;
+    } catch {
+      /* e.g. a format the worker can't decode: try the main-thread path */
+    }
+  }
   const src = await decode(file);
   const full = await draw(src, LONG_EDGE, 0.86);
   const thumb = await draw(src, THUMB_EDGE, 0.78);

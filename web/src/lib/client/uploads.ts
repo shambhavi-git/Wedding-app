@@ -109,6 +109,29 @@ export async function enqueue(weddingId: string, files: File[], opts: { function
   kick();
 }
 
+/** A camera shot already resized in the background: queue it as-is. */
+export async function enqueueProcessed(
+  weddingId: string,
+  photo: { full: Blob; thumb: Blob; width: number; height: number },
+  opts: { functionId: string | null },
+) {
+  await put({
+    id: crypto.randomUUID(),
+    weddingId,
+    functionId: opts.functionId,
+    takenAt: new Date().toISOString(),
+    createdAt: Date.now(),
+    state: "waiting",
+    attempts: 0,
+    full: photo.full,
+    thumb: photo.thumb,
+    width: photo.width,
+    height: photo.height,
+  });
+  await refresh();
+  kick();
+}
+
 export async function setFunction(id: string, functionId: string) {
   const item = (await all()).find((i) => i.id === id);
   if (!item) return;

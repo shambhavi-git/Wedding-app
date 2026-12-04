@@ -48,9 +48,12 @@ const stranger = jar();
 
 // Owner signs up
 let r = await owner("POST", "/api/auth/otp", { email: "asha@example.com" });
-check("send sign-in code", r.status === 200 && r.json.localCode === "123456", r.json);
-r = await owner("POST", "/api/auth/verify", { email: "asha@example.com", code: "000000" });
-check("wrong code is refused", r.status === 400, r.json);
+const quick = Boolean(r.json.quick);
+check(quick ? "testing mode: no email, any code" : "send sign-in code", r.status === 200 && (quick || r.json.localCode === "123456"), r.json);
+if (!quick) {
+  r = await owner("POST", "/api/auth/verify", { email: "asha@example.com", code: "000000" });
+  check("wrong code is refused", r.status === 400, r.json);
+}
 r = await owner("POST", "/api/auth/verify", {
   email: "asha@example.com",
   code: "123456",

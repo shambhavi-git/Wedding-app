@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { verifyOtp } from "@/lib/server/auth";
+import { quickSignInWithEmail, verifyOtp } from "@/lib/server/auth";
+import { quickSignIn } from "@/lib/server/env";
+import { asService } from "@/lib/server/db";
+import { HttpError } from "@/lib/server/http";
 import { asUser } from "@/lib/server/db";
 import { body, handle } from "@/lib/server/http";
 
@@ -21,7 +24,17 @@ export const POST = handle(async (req) => {
   const b = await body(req, Schema);
   const target = b.email ? { email: b.email } : b.phone ? { phone: b.phone } : null;
   if (!target) return Response.json({ error: "invalid_input" }, { status: 400 });
-  const session = await verifyOtp(target, b.code);
+  let session;
+  if (quickSignIn() && b.email) {
+    // Founder accounts always need a real code.
+    const [founder] = await asService((tx) =>
+      tx.query("select 1 from public.platform_admins p join auth.users u on u.id = p.user_id where lower(u.email) = lower($1)", [b.email]),
+    ).catch(() => [] as unknown[]);
+    if (founder) throw new HttpError(403, "founder_needs_real_code");
+    session = await quickSignInWithEmail(b.email);
+  } else {
+    session = await verifyOtp(target, b.code);
+  }
   const profile = b.profile;
   if (profile) {
     await asUser(session, (tx) =>

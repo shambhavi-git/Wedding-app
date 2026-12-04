@@ -305,3 +305,35 @@ export async function signInAsHost(userId: string, email: string | null): Promis
   if (!p || String(p.sub) !== userId) throw new AuthError("handoff_failed");
   return toSession(p);
 }
+
+// ---------------------------------------------------------------- quick test sign-in
+
+/**
+ * Test mode only: sign in with just an email (any code), creating the account
+ * if needed. Refused for founders, so the founder console stays protected.
+ */
+export async function quickSignInWithEmail(email: string): Promise<Session> {
+  if (backend() === "local") {
+    const id = (await localFindUser({ email })) ?? crypto.randomUUID();
+    await localEnsureUser(id, { email, anonymous: false });
+    await setTokens(await localTokens(id, { email, is_anonymous: false }));
+    return { sub: id, is_anonymous: false, email };
+  }
+  const key = env.supabaseServiceKey();
+  const admin = { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" };
+  await fetch(`${env.supabaseUrl()}/auth/v1/admin/users`, {
+    method: "POST",
+    headers: admin,
+    body: JSON.stringify({ email, email_confirm: true }),
+    cache: "no-store",
+  }); // already exists: fine
+  const res = await fetch(`${env.supabaseUrl()}/auth/v1/admin/generate_link`, {
+    method: "POST",
+    headers: admin,
+    body: JSON.stringify({ type: "magiclink", email }),
+    cache: "no-store",
+  });
+  const json = (await res.json().catch(() => ({}))) as { id?: string; hashed_token?: string; properties?: { hashed_token?: string } };
+  if (!res.ok || !json.id) throw new AuthError("auth_failed");
+  return signInAsHost(json.id, email);
+}

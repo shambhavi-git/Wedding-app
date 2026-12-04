@@ -26,7 +26,8 @@ const step = (s) => console.log(`\n== ${s}`);
 // India time helpers for the "live now" function.
 const ist = (d) => new Date(d.getTime() + 5.5 * 3600e3).toISOString();
 const now = new Date();
-const today = ist(now).slice(0, 10);
+// The function starts an hour ago: take its date from that moment (just after midnight it is yesterday).
+const today = ist(new Date(now.getTime() - 3600e3)).slice(0, 10);
 const startT = ist(new Date(now.getTime() - 3600e3)).slice(11, 16);
 const endT = ist(new Date(now.getTime() + 3 * 3600e3)).slice(11, 16);
 

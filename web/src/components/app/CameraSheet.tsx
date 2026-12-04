@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBundle } from "@/lib/client/wedding";
 import { tr } from "@/lib/client/i18n";
-import { enqueue, useUploadQueue } from "@/lib/client/uploads";
+import { enqueue, enqueueProcessed, useUploadQueue } from "@/lib/client/uploads";
+import { processFrame } from "@/lib/client/image";
 import { functionForTime } from "@/lib/client/timing";
 import { isAdmin, sectionLive } from "@/lib/client/types";
 import { useToast } from "@/components/ui/kit";
@@ -11,7 +12,6 @@ import { ArchFrame, CornerFlourish } from "@/components/motifs/Ornaments";
 import { IconCamera, IconImage, IconRefresh, IconSparkle, IconX } from "@/components/motifs/Icons";
 
 type Torch = MediaTrackCapabilities & { torch?: boolean; zoom?: { min: number; max: number } };
-type ImageCaptureCtor = new (t: MediaStreamTrack) => { takePhoto: () => Promise<Blob> };
 
 /**
  * The in-app camera, like an instant camera: a live viewfinder, one shutter
@@ -99,26 +99,6 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
     }
   }
 
-  async function grab(): Promise<Blob | null> {
-    const track = streamRef.current?.getVideoTracks()[0];
-    const IC = (window as unknown as { ImageCapture?: ImageCaptureCtor }).ImageCapture;
-    // Full-resolution still where the browser supports it (Android Chrome).
-    if (IC && track && facing === "environment") {
-      try {
-        return await new IC(track).takePhoto();
-      } catch {
-        /* fall back to the video frame */
-      }
-    }
-    const v = videoRef.current;
-    if (!v || !v.videoWidth) return null;
-    const c = document.createElement("canvas");
-    c.width = v.videoWidth;
-    c.height = v.videoHeight;
-    c.getContext("2d")!.drawImage(v, 0, 0);
-    return new Promise((r) => c.toBlob(r, "image/jpeg", 0.92));
-  }
-
   const cap = b.wedding.photo_cap;
   const full = cap !== null && cap !== undefined && (b.wedding.photos_used ?? 0) + sent >= cap;
 
@@ -128,12 +108,20 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
     setFlash(true);
     setTimeout(() => setFlash(false), 180);
     navigator.vibrate?.(12);
-    const blob = await grab();
-    if (!blob) return toast(tr("The camera isn't ready yet - try again."), "error");
-    const url = URL.createObjectURL(blob);
-    setShots((s) => [url, ...s].slice(0, 6));
+    const v = videoRef.current;
+    if (!v || !v.videoWidth) return toast(tr("The camera isn't ready yet - try again."), "error");
+    // Count it straight away; the frame is resized in the background (the
+    // screen never freezes) and then saved to the phone's upload queue.
     setSent((n) => n + 1);
-    await enqueue(b.wedding.id, [new File([blob], `photo-${Date.now()}.jpg`, { type: "image/jpeg" })], { functionId: fnId, fromCamera: true });
+    const fid = fnId;
+    try {
+      const photo = await processFrame(v, facing === "user");
+      setShots((s) => [URL.createObjectURL(photo.thumb), ...s].slice(0, 6));
+      await enqueueProcessed(b.wedding.id, photo, { functionId: fid });
+    } catch {
+      setSent((n) => Math.max(0, n - 1));
+      toast(tr("The camera isn't ready yet - try again."), "error");
+    }
   }
 
   async function onFiles(files: FileList | null, fromCamera: boolean) {

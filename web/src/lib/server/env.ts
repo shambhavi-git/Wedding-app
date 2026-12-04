@@ -54,6 +54,15 @@ export const env = {
     !(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) && process.env.DEMO_PAYMENTS !== "0",
 };
 
+/**
+ * Quick test sign-in (owner request, for testing only): any 6-digit code signs
+ * in, no email sent. On only while test payments are on and UPI payments are
+ * off; set TEST_SIGNIN=0 to turn it off on its own.
+ */
+export function quickSignIn() {
+  return env.demoPayments() && !env.platformUpiId() && process.env.TEST_SIGNIN !== "0";
+}
+
 export function razorpayEnabled() {
   return Boolean(env.razorpayKeyId() && env.razorpayKeySecret());
 }

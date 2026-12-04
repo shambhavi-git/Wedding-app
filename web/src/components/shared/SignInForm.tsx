@@ -19,6 +19,25 @@ export function SignInForm({ onDone, collectProfile = true, dark = false }: { on
   const [error, setError] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   const [resendIn, setResendIn] = useState(0);
+  const [quick, setQuick] = useState(false);
+
+  // Testing mode: fill in the details used last time on this device.
+  useEffect(() => {
+    api<{ quickSignIn?: boolean }>("/api/config")
+      .then((c) => {
+        if (!c.quickSignIn) return;
+        setQuick(true);
+        try {
+          const last = JSON.parse(localStorage.getItem("jh:test-signin") ?? "null") as { name?: string; email?: string; phone?: string } | null;
+          if (last) {
+            setName((v) => v || last.name || "");
+            setEmail((v) => v || last.email || "");
+            setPhone((v) => v || last.phone || "");
+          }
+        } catch {}
+      })
+      .catch(() => {});
+  }, []);
 
   // Signed in through the email link in another tab: carry on here too.
   useEffect(() => {
@@ -55,8 +74,14 @@ export function SignInForm({ onDone, collectProfile = true, dark = false }: { on
         if (collectProfile) localStorage.setItem("jh:auth-profile", JSON.stringify({ fullName: name.trim(), email: email.trim().toLowerCase(), phone: e164(phone) }));
         else localStorage.removeItem("jh:auth-profile");
       } catch {}
-      const r = await api<{ localCode?: string }>("/api/auth/otp", { body: { email: email.trim().toLowerCase() } });
-      setHint(r.localCode ? `Test mode: your code is ${r.localCode}` : null);
+      const r = await api<{ localCode?: string; quick?: boolean }>("/api/auth/otp", { body: { email: email.trim().toLowerCase() } });
+      if (r.quick) {
+        try {
+          localStorage.setItem("jh:test-signin", JSON.stringify({ name: name.trim(), email: email.trim().toLowerCase(), phone }));
+        } catch {}
+        setCode("123456");
+        setHint("Testing mode: no email is sent. Any 6 digits work - just tap Continue.");
+      } else setHint(r.localCode ? `Test mode: your code is ${r.localCode}` : null);
       setStep("code");
       setResendIn(45);
     } catch (e) {
@@ -94,12 +119,14 @@ export function SignInForm({ onDone, collectProfile = true, dark = false }: { on
           void verify();
         }}
       >
+        {!quick && (
         <div className={`mb-5 flex items-start gap-3 rounded-2xl p-4 ${dark ? "bg-white/5 ring-1 ring-gold-light/25" : "bg-gold-pale/50 ring-1 ring-line-soft"}`}>
           <IconMail className={`mt-0.5 h-5 w-5 flex-none ${dark ? "text-gold-light" : "text-gold-deep"}`} />
           <p className="text-[15px]">
             We&apos;ve emailed <strong>{email}</strong>. Tap the sign-in link in it - or, if it shows a 6-digit code, type it below. It may take a minute; check Promotions or Spam too.
           </p>
         </div>
+        )}
         {hint && <p className="mb-3 rounded-xl bg-accent/10 px-3 py-2 text-sm text-accent">{hint}</p>}
         <label className={label} htmlFor="otp">Your code</label>
         <input
