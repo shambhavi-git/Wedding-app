@@ -9,6 +9,8 @@ import { dayLabel, timeLabel, weddingDates } from "@/lib/client/format";
 import { useInstall } from "@/lib/client/install";
 import { useT } from "@/lib/client/i18n";
 import { LangToggle } from "@/components/app/LangToggle";
+import { functionLook } from "@/lib/client/functionLook";
+import { FunctionArt } from "@/components/app/FunctionArt";
 import { InstallGuide } from "@/components/app/InstallGuide";
 import { StoryHero } from "@/components/app/StoryHero";
 import { BlessingCard } from "@/components/app/Blessings";
@@ -35,6 +37,7 @@ export default function GuestHome() {
   }, []);
   const up = useMemo(() => (now ? nowOrNext(b.functions, now) : null), [b.functions, now]);
   const venue = up ? b.venues.find((v) => v.id === up.fn.venue_id) : null;
+  const upLook = up ? functionLook(up.fn.name) : null;
   const sal = getSalutation(w.id);
   const greet = [sal, b.me.display_name.split(" ")[0]].filter(Boolean).join(" ");
   const firstDay = w.starts_on ? new Date(w.starts_on + "T00:00:00+05:30") : null;
@@ -114,8 +117,12 @@ export default function GuestHome() {
         )}
 
         {up && (
-          <Link href={`${base}/f/${up.fn.id}`} className="rise card-dark block p-5" style={{ "--i": 8 } as React.CSSProperties}>
-            <Mandala className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 text-gold-light/10" />
+          <Link
+            href={`${base}/f/${up.fn.id}`}
+            className={`rise block p-5 ${upLook ? "fn-banner rounded-[22px] shadow-xl" : "card-dark"}`}
+            style={{ "--i": 8, ...(upLook ? { "--fn-from": upLook.from, "--fn-to": upLook.to } : {}) } as React.CSSProperties}
+          >
+            {upLook ? <FunctionArt look={upLook} /> : <Mandala className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 text-gold-light/10" />}
             <p className="flex items-center gap-2 font-royal text-[10px] tracking-[0.3em] text-gold-light">
               {up.live && <span className="h-2 w-2 animate-pulse rounded-full bg-gold-light" />}
               {up.live ? t("HAPPENING NOW") : t("NEXT UP")}

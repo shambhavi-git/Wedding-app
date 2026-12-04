@@ -172,6 +172,46 @@ body {
 .sway-r { transform-origin: 100% 100%; animation: sway 8s ease-in-out infinite reverse, bloom-in 1.1s cubic-bezier(0.22, 1, 0.36, 1) both; }
 @media (prefers-reduced-motion: reduce) { .sway, .sway-r { animation: none; } }
 
+/* ---------------------------------------------------------- function looks
+   A function's banner in its own colours (set inline as --fn-from/--fn-to),
+   with a moving motif. Blossom softens every colour towards blush. */
+.fn-banner {
+  position: relative;
+  overflow: hidden;
+  color: #fff8ec;
+  background: radial-gradient(120% 90% at 15% 0%, var(--fn-from), var(--fn-to) 75%);
+}
+[data-theme="blossom"] .fn-banner {
+  color: var(--ink);
+  background:
+    radial-gradient(120% 90% at 15% 0%, color-mix(in oklab, var(--fn-from) 32%, #fffaf7), color-mix(in oklab, var(--fn-to) 22%, #fbf3f0) 80%);
+}
+@keyframes fn-splash { 0%, 100% { transform: scale(0.9) translate(0, 0); opacity: 0.35; } 50% { transform: scale(1.12) translate(6px, -8px); opacity: 0.55; } }
+.fn-splash { background: radial-gradient(circle at 40% 40%, #ffe066, #f4a21b 60%, transparent 72%); filter: blur(2px); animation: fn-splash 6s ease-in-out infinite; }
+@keyframes fn-fall { 0% { transform: translateY(-20px) rotate(0deg); opacity: 0; } 10% { opacity: 1; } 100% { transform: translateY(260px) rotate(260deg); opacity: 0; } }
+.fn-fall { animation: fn-fall 5.5s linear infinite; }
+@keyframes fn-rise { 0% { transform: translateY(20px); opacity: 0; } 15% { opacity: 0.9; } 100% { transform: translateY(-220px) translateX(14px); opacity: 0; } }
+.fn-rise { animation: fn-rise 5s ease-in infinite; }
+@keyframes fn-swing { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
+.fn-swing { transform-origin: 50% 0%; animation: fn-swing 4s ease-in-out infinite; }
+@keyframes fn-glow { 0%, 100% { opacity: 0.45; transform: translateX(-50%) scale(1); } 50% { opacity: 0.8; transform: translateX(-50%) scale(1.08); } }
+.fn-glow { background: radial-gradient(circle, var(--fn-glow), transparent 70%); animation: fn-glow 2.6s ease-in-out infinite; }
+@keyframes fn-ember { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-120px) translateX(8px); opacity: 0; } }
+.fn-ember { animation: fn-ember 3.2s ease-out infinite; }
+@keyframes fn-twinkle { 0%, 100% { opacity: 0.15; transform: scale(0.6); } 50% { opacity: 1; transform: scale(1.2); } }
+.fn-twinkle { box-shadow: 0 0 8px var(--fn-glow); animation: fn-twinkle 2.4s ease-in-out infinite; }
+@keyframes fn-float { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-6px) rotate(4deg); } }
+.fn-float { animation: fn-float 4.5s ease-in-out infinite; }
+[data-theme="blossom"] .fn-splash, [data-theme="blossom"] .fn-glow { opacity: 0.35; }
+/* Words sit above the moving motif, and follow the banner's text colour. */
+.fn-banner > :not(.fn-art) { position: relative; }
+.fn-banner [class*="text-primary-ink"], .fn-banner [class*="text-gold-light"] { color: inherit; }
+.fn-banner [class*="bg-gold-light"] { background-color: currentColor; }
+@media (prefers-reduced-motion: reduce) {
+  .fn-splash, .fn-fall, .fn-rise, .fn-swing, .fn-glow, .fn-ember, .fn-twinkle, .fn-float { animation: none; }
+  .fn-fall, .fn-rise, .fn-ember { display: none; }
+}
+
 /* Gold foil lettering with a slow sheen. */
 .foil {
   background-image: var(--foil);

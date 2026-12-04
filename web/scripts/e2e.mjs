@@ -431,6 +431,31 @@ await shot(g, "84-hi-chat");
 await g.goto(`${base}/w/${weddingId}/me`);
 await g.getByRole("button", { name: "English" }).click();
 
+// ------------------------------------------------------------------ function looks
+step("function looks (royal)");
+const fnIds = await o.evaluate(async (id) => {
+  const mk = async (name, h) => {
+    const at = new Date(Date.now() + h * 3600e3).toISOString();
+    return (await (await fetch(`/api/w/${id}/functions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, startsAt: at }) })).json()).id;
+  };
+  return { mehendi: await mk("Mehendi", 26), wedding: await mk("Pheras", 50), reception: await mk("Reception", 74) };
+}, weddingId);
+await g.goto(`${base}/w/${weddingId}/itinerary`);
+await g.waitForTimeout(1500);
+await shot(g, "97-fn-itinerary-royal", true);
+const haldiId = await g.evaluate(() => [...document.querySelectorAll("a[href*='/f/']")].find((a) => a.textContent.includes("Haldi"))?.getAttribute("href"));
+if (haldiId) { await g.goto(base + haldiId); await g.waitForTimeout(1600); await shot(g, "98-fn-haldi"); }
+await g.goto(`${base}/w/${weddingId}/f/${fnIds.mehendi}`);
+await g.waitForTimeout(1600);
+await shot(g, "99-fn-mehendi");
+const sangeetId = await g.evaluate(async (id) => (await (await fetch(`/api/w/${id}`)).json()).functions.find((f) => f.name === "Sangeet")?.id, weddingId);
+await g.goto(`${base}/w/${weddingId}/f/${sangeetId}`);
+await g.waitForTimeout(1600);
+await shot(g, "100-fn-sangeet");
+await g.goto(`${base}/w/${weddingId}/f/${fnIds.wedding}`);
+await g.waitForTimeout(1600);
+await shot(g, "101-fn-pheras");
+
 // ------------------------------------------------------------------ Blossom look
 step("owner picks the Blossom look");
 await o.goto(`${base}/w/${weddingId}/admin/touch`);
@@ -445,7 +470,7 @@ await g.waitForTimeout(2500);
 await shot(g, "92-blossom-home", true);
 await g.goto(`${base}/w/${weddingId}/itinerary`);
 await g.waitForTimeout(900);
-await shot(g, "93-blossom-itinerary");
+await shot(g, "93-blossom-itinerary", true);
 await g.goto(`${base}/w/${weddingId}/shagun`);
 await g.waitForTimeout(900);
 await shot(g, "94-blossom-shagun");
