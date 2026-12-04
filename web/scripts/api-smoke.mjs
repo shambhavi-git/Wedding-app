@@ -103,7 +103,7 @@ for (const id of extraFns) await owner("DELETE", `/api/w/${W}/functions/${id}`);
 r = await owner("GET", `/api/w/${W}/checkout?pack=utsav&extra=1`);
 check("quote: Utsav + 100 guests", r.json.amountPaise === 1499900 + 149900 && r.json.kind === "purchase", r.json);
 r = await owner("POST", `/api/w/${W}/checkout`, { packId: "utsav", extraGuestBlocks: 1 });
-check("create order", r.status === 200 && r.json.provider === "demo", r.json);
+check("create order (UPI or test mode)", r.status === 200 && ["demo", "upi"].includes(r.json.provider), r.json);
 r = await owner("POST", "/api/payments/demo", { orderId: r.json.orderId });
 check("demo payment", r.status === 200, r.json);
 r = await owner("GET", `/api/w/${W}`);
@@ -115,6 +115,35 @@ r = await owner("GET", `/api/w/${W}/checkout?pack=utsav&extra=0&photos=1`);
 check("quote: extra photo space only", r.json.kind === "addons" && r.json.amountPaise === 299900, r.json);
 r = await owner("GET", `/api/w/${W}/checkout?pack=shahi&extra=0&photos=2`);
 check("quote: upgrade to Shahi ignores photo blocks (unlimited)", r.json.kind === "upgrade" && r.json.amountPaise === 1899900 - 1499900, r.json);
+
+// ---- Paying by UPI: buyer sends the transaction ID, founder confirms
+r = await owner("POST", `/api/w/${W}/checkout`, { packId: "utsav", extraGuestBlocks: 1, extraPhotoBlocks: 0 });
+if (r.json.provider === "upi") {
+  check("UPI order has a payment link with amount and reference", r.json.upiLink?.startsWith("upi://pay?") && /am=1499\.00/.test(r.json.upiLink) && /^JH-[A-Z0-9]{6}$/.test(r.json.reference), r.json);
+  check("the UPI link never shows a person's name", !/pn=(?!Jharokha)/.test(r.json.upiLink), r.json.upiLink);
+  const upiOrder = r.json.orderId;
+  r = await owner("POST", "/api/payments/upi-claim", { orderId: upiOrder, utr: "12345" });
+  check("a short transaction ID is refused", r.status === 400, r.json);
+  const utr = String(Date.now()).slice(-12).padStart(12, "4");
+  r = await owner("POST", "/api/payments/upi-claim", { orderId: upiOrder, utr });
+  check("buyer sends the 12-digit transaction ID", r.status === 200 && r.json.status === "claimed", r.json);
+  const second = (await owner("POST", `/api/w/${W}/checkout`, { packId: "utsav", extraGuestBlocks: 1, extraPhotoBlocks: 0 })).json.orderId;
+  r = await owner("POST", "/api/payments/upi-claim", { orderId: second, utr });
+  check("the same transaction ID cannot pay twice", r.status === 409 && r.json.error === "utr_already_used", r.json);
+  r = await stranger("POST", "/api/payments/upi-claim", { orderId: upiOrder, utr: "999999999999" });
+  check("nobody else can claim your order", r.status === 401 || r.status === 404, r.json);
+  const before = (await owner("GET", `/api/w/${W}`)).json.wedding.guest_cap;
+  r = await owner("GET", "/api/founder");
+  check("founder sees the payment to confirm", r.json.claims?.some((c) => c.id === upiOrder && c.utr === utr), r.json.claims);
+  r = await owner("POST", `/api/founder/orders/${upiOrder}`, { action: "confirm" });
+  check("founder confirms the money arrived", r.status === 200, r.json);
+  r = await owner("GET", `/api/w/${W}`);
+  check("+100 guests unlocked after confirmation", r.json.wedding.guest_cap === (before === null ? null : before + 100) || r.json.wedding.guest_cap === null, { before, after: r.json.wedding.guest_cap });
+  r = await owner("POST", `/api/founder/orders/${second}`, { action: "reject" });
+  check("an unclaimed order cannot be confirmed or rejected", r.status === 409, r.json);
+} else {
+  console.log("skip  UPI checks (PLATFORM_UPI_ID not set on the server)");
+}
 
 // Shagun setup
 r = await owner("PUT", `/api/w/${W}/shagun/settings`, { upiId: "asha.vikram@okaxis", payeeName: "Asha Sharma" });
@@ -303,6 +332,26 @@ r = await stranger("PUT", "/api/auth/handoff", { code });
 check("the code works only once", r.status === 410, r.json);
 r = await guest("POST", "/api/auth/handoff", { next: "/weddings" });
 check("guests cannot make phone codes", r.status === 401, r.json);
+
+// ---- Test panel: switch packs freely (test mode only)
+r = await owner("GET", "/api/config");
+if (r.json.testMode) {
+  r = await owner("POST", `/api/w/${W}/test-pack`, { pack: "shagun" });
+  check("test panel: switch to Rasm", r.status === 200, r.json);
+  r = await owner("GET", `/api/w/${W}`);
+  check("now on Rasm, chat locked", r.json.wedding.pack_id === "shagun" && !r.json.features.find((f) => f.feature_id === "chat")?.included, r.json.wedding);
+  r = await owner("POST", `/api/w/${W}/test-pack`, { pack: "shahi" });
+  r = await owner("GET", `/api/w/${W}`);
+  check("test panel: Shahi unlocks every feature", r.json.wedding.pack_id === "shahi" && r.json.features.every((f) => f.included), r.json.features.filter((f) => !f.included));
+  r = await guest("POST", `/api/w/${W}/test-pack`, { pack: "shagun" });
+  check("guests cannot switch packs", r.status === 401 || r.status === 403, r.json);
+  r = await owner("POST", `/api/w/${W}/test-pack`, { pack: null });
+  r = await owner("GET", `/api/w/${W}`);
+  check("test panel: back to unpaid", r.json.wedding.status === "draft", r.json.wedding);
+  await owner("POST", `/api/w/${W}/test-pack`, { pack: "shahi" });
+} else {
+  console.log("skip  test panel checks (test mode off)");
+}
 
 // Strangers
 r = await stranger("GET", `/api/w/${W}`);

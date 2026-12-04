@@ -10,7 +10,11 @@ import { Spinner, useConfirm, useToast } from "@/components/ui/kit";
 
 type Totals = {
   weddings: number; active: number; drafts: number; guests: number; photos: number; photo_bytes: number;
-  revenue_paise: number; test_paise: number; open_removals: number;
+  revenue_paise: number; test_paise: number; open_removals: number; open_claims: number;
+};
+type Claim = {
+  id: string; wedding_id: string; title: string; pack_id: string; kind: string; amount_paise: number; reference: string | null; utr: string | null;
+  claimed_at: string; buyer_name: string | null; buyer_email: string | null; buyer_phone: string | null;
 };
 type W = {
   id: string; title: string; status: string; pack_id: string | null; city: string | null; starts_on: string | null; created_at: string;
@@ -19,7 +23,7 @@ type W = {
 };
 type O = { id: string; wedding_id: string; title: string; pack_id: string; kind: string; amount_paise: number; status: string; created_at: string; test: boolean };
 type R = { id: string; title: string; reason: string | null; created_at: string; by: string | null; uploader_name: string; thumbUrl: string | null };
-type Data = { totals: Totals; weddings: W[]; orders: O[]; removals: R[] };
+type Data = { totals: Totals; claims: Claim[]; weddings: W[]; orders: O[]; removals: R[] };
 
 const inr = (p: number) => "₹" + Math.round(p / 100).toLocaleString("en-IN");
 const gb = (b: number) => (b / 1024 ** 3).toFixed(2) + " GB";
@@ -30,7 +34,7 @@ export default function Founder() {
   const { confirm, node } = useConfirm();
   const [data, setData] = useState<Data | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "signin" | "denied" | "error">("loading");
-  const [tab, setTab] = useState<"weddings" | "orders" | "removals">("weddings");
+  const [tab, setTab] = useState<"weddings" | "orders" | "removals" | "claims">("weddings");
   const [q, setQ] = useState("");
 
   async function load() {
@@ -55,6 +59,24 @@ export default function Founder() {
     try {
       await api(`/api/founder/weddings/${w.id}`, { body: { action: "reset_test" } });
       toast("Back to unpaid - choose any pack again");
+      await load();
+    } catch (e) {
+      toast(friendly(e), "error");
+    }
+  }
+
+  async function decide(c: Claim, action: "confirm" | "reject") {
+    if (!(await confirm({
+      title: action === "confirm" ? `Confirm ${inr(c.amount_paise)} from ${c.title}?` : "Mark this payment as not received?",
+      body: action === "confirm"
+        ? `Only confirm after you see ${inr(c.amount_paise)} in your bank or UPI app with transaction ID ${c.utr}. The pack unlocks immediately.`
+        : "The buyer can pay again. Nothing is unlocked.",
+      action: action === "confirm" ? "Money received - unlock" : "Not received",
+      danger: action === "reject",
+    }))) return;
+    try {
+      await api(`/api/founder/orders/${c.id}`, { body: { action } });
+      toast(action === "confirm" ? "Unlocked" : "Marked as not received");
       await load();
     } catch (e) {
       toast(friendly(e), "error");
@@ -115,12 +137,44 @@ export default function Founder() {
       </header>
       <div className="mx-auto max-w-6xl px-4 sm:px-8">
         <div className="no-scrollbar mt-5 flex gap-2 overflow-x-auto" role="tablist">
+          <button role="tab" className="chip" aria-selected={tab === "claims"} onClick={() => setTab("claims")}>
+            To confirm{t.open_claims ? ` (${t.open_claims})` : ""}
+          </button>
           <button role="tab" className="chip" aria-selected={tab === "weddings"} onClick={() => setTab("weddings")}>Weddings</button>
           <button role="tab" className="chip" aria-selected={tab === "orders"} onClick={() => setTab("orders")}>Payments</button>
           <button role="tab" className="chip" aria-selected={tab === "removals"} onClick={() => setTab("removals")}>
             Removal requests{t.open_removals ? ` (${t.open_removals})` : ""}
           </button>
         </div>
+
+        {tab === "claims" && (
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
+            {data.claims.map((c) => (
+              <article key={c.id} className="card p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h2 className="truncate font-display text-xl font-semibold text-primary">{c.title}</h2>
+                    <p className="text-sm text-ink-soft">{c.kind === "purchase" ? "New" : c.kind === "upgrade" ? "Upgrade" : "Add-ons"} · {packById(c.pack_id)?.name} · {relative(c.claimed_at)}</p>
+                  </div>
+                  <p className="flex-none font-display text-2xl font-semibold text-primary">{inr(c.amount_paise)}</p>
+                </div>
+                <dl className="mt-3 space-y-1 rounded-xl bg-surface p-3 text-sm ring-1 ring-line-soft">
+                  <div className="flex justify-between gap-3"><dt className="text-ink-soft">UPI transaction ID</dt><dd className="font-mono font-semibold text-ink">{c.utr}</dd></div>
+                  <div className="flex justify-between gap-3"><dt className="text-ink-soft">Reference</dt><dd className="font-mono text-ink">{c.reference}</dd></div>
+                  <div className="flex justify-between gap-3"><dt className="text-ink-soft">Buyer</dt><dd className="truncate text-ink">{c.buyer_name ?? "-"}</dd></div>
+                </dl>
+                <p className="mt-2 truncate text-xs text-ink-soft">
+                  {c.buyer_phone && <a className="underline" href={`tel:${c.buyer_phone}`}>{c.buyer_phone}</a>} {c.buyer_email && <a className="underline" href={`mailto:${c.buyer_email}`}>{c.buyer_email}</a>}
+                </p>
+                <div className="mt-3 flex gap-2">
+                  <button className="btn btn-primary btn-sm flex-1" onClick={() => void decide(c, "confirm")}>Money received</button>
+                  <button className="btn btn-ghost btn-sm flex-1" onClick={() => void decide(c, "reject")}>Not received</button>
+                </div>
+              </article>
+            ))}
+            {!data.claims.length && <p className="text-ink-soft">Nothing waiting. When a buyer pays by UPI and sends the transaction ID, it appears here. Check the amount and ID in your bank app, then tap Money received.</p>}
+          </div>
+        )}
 
         {tab === "weddings" && (
           <>

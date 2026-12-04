@@ -10,6 +10,7 @@ import { WelcomeSplash } from "@/components/app/Doors";
 import { CameraSheet } from "@/components/app/CameraSheet";
 import { UploadStatus } from "@/components/app/UploadStatus";
 import { OfflineBanner } from "@/components/ui/kit";
+import { TestPanel } from "@/components/app/TestPanel";
 import { IconCalendar, IconCamera, IconGallery, IconGift, IconHome, IconUsers } from "@/components/motifs/Icons";
 
 /** Guest app chrome: welcome, tab bar, camera, upload status. */
@@ -64,6 +65,7 @@ export default function GuestLayout({ children }: { children: ReactNode }) {
       {children}
       <p className="pb-4 pt-8 text-center font-royal text-[10px] tracking-[0.3em] text-ink-faint">MADE WITH JHAROKHA</p>
       <UploadStatus />
+      {isAdmin(b.me) && <TestPanel />}
       <CameraSheet open={camera} onClose={() => setCamera(false)} />
       <nav className="tabbar" aria-label="Main">
         <ul className="mx-auto flex max-w-md items-end justify-around">

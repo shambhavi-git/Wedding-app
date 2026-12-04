@@ -41,6 +41,8 @@ export const env = {
   razorpayKeyId: () => process.env.RAZORPAY_KEY_ID,
   razorpayKeySecret: () => process.env.RAZORPAY_KEY_SECRET,
   razorpayWebhookSecret: () => process.env.RAZORPAY_WEBHOOK_SECRET,
+  /** The platform's UPI ID that pack payments go to (kept out of the code). */
+  platformUpiId: () => process.env.PLATFORM_UPI_ID?.trim() || null,
   /** Secret for signing local-mode tokens and file URLs. */
   localSecret: () => process.env.LOCAL_SECRET ?? "local-dev-secret-not-for-production-0123456789",
   /**

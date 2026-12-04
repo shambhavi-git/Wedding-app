@@ -9,6 +9,14 @@ import { HttpError, requireHost } from "./http";
  * `node scripts/make-founder.mjs <email>`. In local development every signed-in
  * host may open it, so it can be tried without setup.
  */
+/** Is this person on the Jharokha team? (local development: every host is) */
+export async function isFounder(userId: string, anonymous: boolean) {
+  if (anonymous) return false;
+  if (backend() === "local") return true;
+  const rows = await asService((tx) => tx.query("select 1 from public.platform_admins where user_id = $1", [userId]));
+  return rows.length > 0;
+}
+
 export async function requireFounder() {
   const s = await requireHost();
   if (backend() === "local") return s;

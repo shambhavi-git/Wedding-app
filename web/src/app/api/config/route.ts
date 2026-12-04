@@ -6,4 +6,6 @@ export const GET = handle(async () => ({
   backend: backend(),
   payments: razorpayEnabled() ? "razorpay" : env.demoPayments() ? "demo" : "none",
   localCodeHint: backend() === "local",
+  /** Test mode: hosts may switch packs freely to try every feature (no payment). */
+  testMode: env.demoPayments() && !env.platformUpiId(),
 }));

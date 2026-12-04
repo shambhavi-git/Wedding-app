@@ -7,6 +7,7 @@ import { useBundle } from "@/lib/client/wedding";
 import { useLoad } from "@/lib/client/useLoad";
 import { can } from "@/lib/client/types";
 import { confirmDemo, startCheckout } from "@/lib/client/pay";
+import { UpiPaySheet, type UpiOrder } from "@/components/shared/UpiPaySheet";
 import { shortDay } from "@/lib/client/format";
 import { EXTRA_GUESTS_BLOCK, EXTRA_PHOTOS_BLOCK, PACKS, packById, packRank, rupees, type PackId } from "@/lib/packs";
 import { PackPicker, packTotal } from "@/components/shared/PackPicker";
@@ -37,6 +38,7 @@ function Billing() {
   const [photos, setPhotos] = useState(0);
   const [busy, setBusy] = useState(false);
   const [demo, setDemo] = useState<{ orderId: string; amountPaise: number } | null>(null);
+  const [upi, setUpi] = useState<UpiOrder | null>(null);
   const [celebrate, setCelebrate] = useState(false);
   const allowed = can(b.me, "billing");
 
@@ -49,6 +51,7 @@ function Billing() {
     try {
       const r = await startCheckout(w.id, sameAsCurrent ? w.pack_id! : sel, extra, photos, { description: `${target.name} - ${w.couple_one} & ${w.couple_two}` });
       if ("demo" in r) setDemo({ orderId: r.demo.orderId, amountPaise: r.demo.amountPaise });
+      else if ("upi" in r) setUpi(r.upi);
       else await done();
     } catch (e) {
       if ((e as Error).message !== "dismissed") toast(friendly(e), "error");
@@ -123,8 +126,22 @@ function Billing() {
         ) : null}
       </div>
 
+      <UpiPaySheet
+        order={upi}
+        onClose={() => setUpi(null)}
+        onTestPaid={async (orderId) => {
+          await confirmDemo(orderId);
+          setUpi(null);
+          await done();
+        }}
+        onClaimed={async () => {
+          setUpi(null);
+          await orders.reload();
+          toast("Payment sent for confirmation - we'll unlock it shortly");
+        }}
+      />
       <Sheet open={Boolean(demo)} onClose={() => setDemo(null)} title="Test payment">
-        <p className="-mt-1 text-ink-soft">Payments are in test mode until Razorpay is connected. No money will be taken.</p>
+        <p className="-mt-1 text-ink-soft">Test mode: no money will be taken.</p>
         <p className="card my-5 p-4 text-center font-display text-4xl font-semibold text-primary">{demo ? rupees(demo.amountPaise) : ""}</p>
         <button className="btn btn-primary btn-block" disabled={busy} onClick={async () => {
           if (!demo) return;

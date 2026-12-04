@@ -7,6 +7,7 @@ import { useBundle } from "@/lib/client/wedding";
 import { isAdmin } from "@/lib/client/types";
 import { packById } from "@/lib/packs";
 import { FullScreenLoader, OfflineBanner } from "@/components/ui/kit";
+import { TestPanel } from "@/components/app/TestPanel";
 import { IconCalendar, IconCrown, IconEye, IconGallery, IconHome, IconList, IconUsers } from "@/components/motifs/Icons";
 
 /** The admin cockpit chrome. Guests who open /admin are sent to the guest app. */
@@ -52,6 +53,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       </header>
       <OfflineBanner show={b.offline} />
       {children}
+      <TestPanel />
       <nav className="tabbar" aria-label="Cockpit">
         <ul className="mx-auto flex max-w-md justify-around">
           {tabs.map((t) => {

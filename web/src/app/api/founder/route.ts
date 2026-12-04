@@ -22,7 +22,8 @@ export const GET = handle(async () => {
            where status = 'paid' and coalesce(razorpay_payment_id, '') not like 'demo\\_%') as revenue_paise,
          (select coalesce(sum(amount_paise), 0)::float8 from public.orders
            where status = 'paid' and razorpay_payment_id like 'demo\\_%') as test_paise,
-         (select count(*)::int from public.removal_requests where resolved_at is null) as open_removals`,
+         (select count(*)::int from public.removal_requests where resolved_at is null) as open_removals,
+         (select count(*)::int from public.orders where status = 'claimed') as open_claims`,
     );
     const weddings = await tx.query(
       `select w.id, w.title, w.status, w.pack_id, w.city, w.starts_on::text, w.created_at, w.purge_after::text,
@@ -45,6 +46,14 @@ export const GET = handle(async () => {
        from public.orders o join public.weddings w on w.id = o.wedding_id
        order by o.created_at desc limit 100`,
     );
+    // UPI payments buyers say they made, waiting for the founder to check the bank.
+    const claims = await tx.query(
+      `select o.id, o.wedding_id, w.title, o.pack_id, o.kind, o.amount_paise, o.reference, o.utr, o.claimed_at,
+              hp.full_name as buyer_name, hp.email as buyer_email, hp.phone as buyer_phone
+       from public.orders o join public.weddings w on w.id = o.wedding_id
+       left join public.host_profiles hp on hp.user_id = o.created_by
+       where o.status = 'claimed' order by o.claimed_at`,
+    );
     const removals = await tx.query<{ id: string; title: string; reason: string | null; created_at: string; by: string | null; uploader_name: string; key: string }>(
       `select r.id, w.title, r.reason, r.created_at, m.display_name as by, md.uploader_name, coalesce(md.thumb_key, md.r2_key) as key
        from public.removal_requests r
@@ -56,6 +65,7 @@ export const GET = handle(async () => {
     const urls = await signedUrls(removals.map((r) => r.key), 3600);
     return {
       totals,
+      claims,
       weddings,
       orders,
       removals: removals.map(({ key, ...r }) => ({ ...r, thumbUrl: urls[key] ?? null })),

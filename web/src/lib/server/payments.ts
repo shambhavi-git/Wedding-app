@@ -5,6 +5,7 @@ import { asService, asUser, type Tx } from "./db";
 import type { Session } from "./auth";
 import { EXTRA_GUESTS_PRICE_PAISE, EXTRA_PHOTOS_PRICE_PAISE, guestCap, packById, packRank, photoCap, type PackId } from "@/lib/packs";
 import { HttpError } from "./http";
+import { isFounder } from "./founder";
 
 /**
  * Checkout. The server computes every amount from lib/packs.ts; the client
@@ -87,6 +88,17 @@ export async function createOrder(session: Session, weddingId: string, packId: P
       const rz = (await res.json()) as { id: string };
       await tx.query("update public.orders set razorpay_order_id = $2 where wedding_id = $1 and id = $3", [weddingId, rz.id, order.id]);
       return { orderId: order.id, provider: "razorpay" as const, razorpayOrderId: rz.id, keyId: env.razorpayKeyId(), ...q };
+    }
+    const upi = env.platformUpiId();
+    if (upi) {
+      // Pay by UPI to the platform's UPI ID; the note carries a short code so
+      // the founder can match the payment, and the amount is filled in.
+      const reference = "JH-" + Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join("");
+      await tx.query("update public.orders set reference = $3 where wedding_id = $1 and id = $2", [weddingId, order.id, reference]);
+      const link = `upi://pay?${new URLSearchParams({ pa: upi, pn: "Jharokha", am: (q.amountPaise / 100).toFixed(2), cu: "INR", tn: `Jharokha ${reference}` })}`;
+      // Only the Jharokha team may unlock without paying (to try every pack).
+      const testAllowed = env.demoPayments() && (await isFounder(session.sub, session.is_anonymous));
+      return { orderId: order.id, provider: "upi" as const, upiLink: link, reference, testAllowed, ...q };
     }
     if (env.demoPayments()) return { orderId: order.id, provider: "demo" as const, ...q };
     throw new HttpError(503, "payments_not_configured");

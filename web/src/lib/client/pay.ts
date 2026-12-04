@@ -4,7 +4,10 @@ import { api } from "./api";
 
 type Order = {
   orderId: string;
-  provider: "razorpay" | "demo";
+  provider: "razorpay" | "demo" | "upi";
+  upiLink?: string;
+  reference?: string;
+  testAllowed?: boolean;
   razorpayOrderId?: string;
   keyId?: string;
   amountPaise: number;
@@ -40,9 +43,11 @@ export async function startCheckout(
   extraGuestBlocks: number,
   extraPhotoBlocks: number,
   prefill: { name?: string; email?: string | null; phone?: string | null; description: string },
-): Promise<{ demo: Order } | { paid: true }> {
+): Promise<{ demo: Order } | { upi: { orderId: string; amountPaise: number; upiLink: string; reference: string; testAllowed: boolean } } | { paid: true }> {
   const order = await api<Order>(`/api/w/${weddingId}/checkout`, { body: { packId, extraGuestBlocks, extraPhotoBlocks } });
   if (order.provider === "demo") return { demo: order };
+  if (order.provider === "upi")
+    return { upi: { orderId: order.orderId, amountPaise: order.amountPaise, upiLink: order.upiLink!, reference: order.reference!, testAllowed: Boolean(order.testAllowed) } };
   await loadRazorpay();
   await new Promise<void>((resolve, reject) => {
     const rz = new window.Razorpay!({

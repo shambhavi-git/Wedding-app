@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { api, friendly } from "@/lib/client/api";
 import { confirmDemo, startCheckout } from "@/lib/client/pay";
+import { UpiPaySheet, type UpiOrder } from "@/components/shared/UpiPaySheet";
 import { EXTRA_GUESTS_BLOCK, EXTRA_GUESTS_PRICE_PAISE, EXTRA_PHOTOS_BLOCK, EXTRA_PHOTOS_PRICE_PAISE, packById, rupees, type PackId } from "@/lib/packs";
 import { PackPicker, packTotal } from "@/components/shared/PackPicker";
 import { APP_NAME } from "@/lib/brand";
@@ -29,6 +30,7 @@ export function StartFlow() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [demoOrder, setDemoOrder] = useState<{ orderId: string; amountPaise: number } | null>(null);
+  const [upiOrder, setUpiOrder] = useState<UpiOrder | null>(null);
   const [done, setDone] = useState(false);
 
   // Restore progress and who's signed in.
@@ -110,6 +112,7 @@ export function StartFlow() {
         description: `${pack.name} pack - ${draft.coupleOne} & ${draft.coupleTwo}`,
       });
       if ("demo" in r) setDemoOrder({ orderId: r.demo.orderId, amountPaise: r.demo.amountPaise });
+      else if ("upi" in r) setUpiOrder(r.upi);
       else finish();
     } catch (e) {
       if ((e as Error).message !== "dismissed") setError(friendly(e));
@@ -226,7 +229,7 @@ export function StartFlow() {
                 </div>
                 {error && <p className="mt-4 text-sm text-danger" role="alert">{error}</p>}
                 <button className="btn btn-gold btn-block mt-6 text-[17px]" onClick={() => void pay()} disabled={busy}>{busy ? "Opening payment…" : `Pay ${rupees(total)}`}</button>
-                <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-ink-soft"><IconLock className="h-3.5 w-3.5" /> Secure payment by Razorpay · UPI, cards and netbanking</p>
+                <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-ink-soft"><IconLock className="h-3.5 w-3.5" /> Pay by UPI - Google Pay, PhonePe, Paytm or any bank app</p>
                 <button className="mt-5 w-full text-center text-sm text-primary underline" onClick={() => router.push(`/w/${draft.weddingId}/admin`)}>
                   Set everything up first, pay later
                 </button>
@@ -236,8 +239,25 @@ export function StartFlow() {
         )}
       </div>
 
+      <UpiPaySheet
+        order={upiOrder}
+        onClose={() => setUpiOrder(null)}
+        onTestPaid={async (orderId) => {
+          await confirmDemo(orderId);
+          setUpiOrder(null);
+          finish();
+        }}
+        onClaimed={() => {
+          // Paid by UPI: the wedding stays "setting up" until we confirm the payment.
+          setUpiOrder(null);
+          try {
+            localStorage.removeItem(SAVE);
+          } catch {}
+          router.push(`/w/${draft.weddingId}/admin?welcome=1`);
+        }}
+      />
       <Sheet open={Boolean(demoOrder)} onClose={() => setDemoOrder(null)} title="Test payment">
-        <p className="-mt-1 text-ink-soft">Payments are in test mode until Razorpay is connected. No money will be taken.</p>
+        <p className="-mt-1 text-ink-soft">Test mode: no money will be taken.</p>
         <div className="card my-5 p-4 text-center">
           <p className="kicker">Amount</p>
           <p className="font-display text-4xl font-semibold text-primary">{demoOrder ? rupees(demoOrder.amountPaise) : ""}</p>
