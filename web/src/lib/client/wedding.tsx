@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ApiError, api } from "./api";
 import type { Bundle } from "./types";
+import { useApplyLook } from "./look";
 
 /**
  * One wedding's data for the current person, cached on the phone so the
@@ -80,6 +81,7 @@ export function WeddingProvider({ id, children }: { id: string; children: ReactN
     };
   }, [id, refresh]);
 
+  useApplyLook(bundle?.wedding.theme);
   const value = useMemo(() => ({ bundle, error, loading, offline, refresh }), [bundle, error, loading, offline, refresh]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

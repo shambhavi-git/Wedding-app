@@ -6,6 +6,7 @@ import { ArchFrame } from "@/components/motifs/Ornaments";
 import { Mandala } from "@/components/motifs/Mandala";
 import { Petals } from "@/components/motifs/Petals";
 import { Namaste } from "@/components/motifs/Namaste";
+import { FloralCorner } from "@/components/motifs/Blossom";
 
 /** Two carved palace doors that swing open to reveal what's behind them. */
 export function PalaceDoors({ open, children, behind }: { open: boolean; children?: ReactNode; behind: ReactNode }) {
@@ -26,15 +27,10 @@ export function PalaceDoors({ open, children, behind }: { open: boolean; childre
 
 function DoorPanel({ side }: { side: "left" | "right" }) {
   return (
-    <div
-      className="relative flex h-full items-center justify-center p-4"
-      style={{
-        background:
-          "radial-gradient(120% 60% at 50% 40%, rgba(155,27,51,.9), rgba(63,10,20,1) 80%), repeating-linear-gradient(90deg, rgba(227,192,122,.05) 0 2px, transparent 2px 22px)",
-      }}
-    >
+    <div className="door-panel relative flex h-full items-center justify-center overflow-hidden p-4">
       <ArchFrame className="h-[78%] w-full text-gold-light/70" />
-      <Mandala className="absolute h-24 w-24 text-gold-light/60" />
+      <Mandala className="royal-only absolute h-24 w-24 text-gold-light/60" />
+      <FloralCorner flip={side === "right"} className={`blossom-only absolute bottom-0 h-40 w-40 ${side === "left" ? "left-0" : "right-0"}`} />
       <span className={`absolute top-1/2 h-16 w-2.5 -translate-y-1/2 rounded-full bg-gradient-to-b from-gold-light to-gold-deep shadow-lg ${side === "left" ? "right-3" : "left-3"}`} />
     </div>
   );

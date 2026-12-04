@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArchFrame, LotusDivider } from "@/components/motifs/Ornaments";
 import { tr } from "@/lib/client/i18n";
+import { FloralCorner } from "@/components/motifs/Blossom";
 import { IconChevronLeft, IconChevronRight, IconX } from "@/components/motifs/Icons";
 
 type Photo = { id: string; url: string };
@@ -53,6 +54,8 @@ export function StoryHero({ photos, one, two, dates, city }: { photos: Photo[]; 
           </div>
         </button>
         <ArchFrame animate className="pointer-events-none absolute inset-0 h-full w-full text-gold" />
+        <FloralCorner className="blossom-only sway pointer-events-none absolute -bottom-6 -left-12 h-40 w-40" />
+        <FloralCorner flip className="blossom-only sway-r pointer-events-none absolute -bottom-6 -right-12 h-40 w-40" />
         {photos.length > 1 && (
           <div className="absolute inset-x-0 -bottom-3 flex justify-center gap-1.5">
             {photos.map((p, n) => (

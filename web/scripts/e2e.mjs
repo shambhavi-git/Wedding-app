@@ -431,6 +431,39 @@ await shot(g, "84-hi-chat");
 await g.goto(`${base}/w/${weddingId}/me`);
 await g.getByRole("button", { name: "English" }).click();
 
+// ------------------------------------------------------------------ Blossom look
+step("owner picks the Blossom look");
+await o.goto(`${base}/w/${weddingId}/admin/touch`);
+await o.getByRole("button", { name: /Blossom/ }).click();
+await o.waitForTimeout(1200);
+await shot(o, "90-blossom-picker");
+await o.goto(`${base}/w/${weddingId}/admin`);
+await o.waitForTimeout(1200);
+await shot(o, "91-blossom-cockpit");
+await g.goto(`${base}/w/${weddingId}`);
+await g.waitForTimeout(2500);
+await shot(g, "92-blossom-home", true);
+await g.goto(`${base}/w/${weddingId}/itinerary`);
+await g.waitForTimeout(900);
+await shot(g, "93-blossom-itinerary");
+await g.goto(`${base}/w/${weddingId}/shagun`);
+await g.waitForTimeout(900);
+await shot(g, "94-blossom-shagun");
+const fresh = await browser.newContext({ ...devices["iPhone 13"] });
+const fg = await fresh.newPage();
+watch(fg, "blossom-guest");
+await fg.goto(`${base}/j/${token}`);
+await fg.waitForTimeout(1800);
+await shot(fg, "95-blossom-join");
+await fg.getByPlaceholder("Your name").fill("Ravi");
+await fg.getByRole("button", { name: "Enter the celebration" }).click();
+await fg.waitForTimeout(1600);
+await shot(fg, "96-blossom-doors");
+await fresh.close();
+await o.goto(`${base}/w/${weddingId}/admin/touch`);
+await o.getByRole("button", { name: /Royal/ }).click();
+await o.waitForTimeout(800);
+
 // ------------------------------------------------------------------ laptop
 step("laptop");
 const lap = await browser.newContext({ viewport: { width: 1440, height: 900 } });

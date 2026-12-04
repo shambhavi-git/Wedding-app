@@ -4,6 +4,8 @@ export type Permission = "setup" | "guests" | "photos" | "sections" | "shagun" |
 export type Wedding = {
   id: string;
   title: string;
+  /** The couple's look: royal ("rajputana") or soft ("blossom"). */
+  theme: "rajputana" | "mehendi" | "blossom";
   couple_one: string | null;
   couple_two: string | null;
   city: string | null;

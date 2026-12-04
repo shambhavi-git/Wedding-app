@@ -15,7 +15,7 @@ export const GET = handle<{ token: string }>(async (_req, p) => {
   return asUser(s, async (tx) => {
     const [preview] = await tx.query(
       `select wedding_id, couple_one, couple_two, title, city, starts_on::text as starts_on, ends_on::text as ends_on,
-              link_role, function_name, is_open, status
+              link_role, function_name, is_open, status, theme
        from public.preview_join_link($1)`,
       [t],
     );

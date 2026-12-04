@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useT } from "@/lib/client/i18n";
+import { useApplyLook } from "@/lib/client/look";
+import { FloralCorner, FloralSwag } from "@/components/motifs/Blossom";
 import { LangToggle } from "@/components/app/LangToggle";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -28,6 +30,7 @@ type Preview = {
   function_name: string | null;
   is_open: boolean;
   status: string;
+  theme: string | null;
 };
 type JoinInfo = { preview: Preview; member: { display_name: string; role: string } | null; signedInAsHost: boolean };
 
@@ -39,6 +42,7 @@ export default function JoinPage() {
   const { token } = useParams<{ token: string }>();
   const router = useRouter();
   const [info, setInfo] = useState<JoinInfo | null>(null);
+  const look = useApplyLook(info?.preview.theme);
   const [error, setError] = useState<ApiError | null>(null);
   const [name, setName] = useState("");
   const [sal, setSal] = useState("");
@@ -132,8 +136,7 @@ export default function JoinPage() {
         }
       >
         <div
-          className="flex h-full flex-col items-center overflow-y-auto px-5 pb-[max(env(safe-area-inset-bottom),22px)] pt-[max(env(safe-area-inset-top),28px)]"
-          style={{ background: "radial-gradient(90% 60% at 50% 32%, rgba(42,6,16,.78), rgba(42,6,16,.35) 70%, transparent)" }}
+          className="join-veil flex h-full flex-col items-center overflow-y-auto px-5 pb-[max(env(safe-area-inset-bottom),22px)] pt-[max(env(safe-area-inset-top),28px)]"
         >
           <div className="mb-3 flex w-full max-w-sm justify-end"><LangToggle dark /></div>
           <div className="scale-in flex flex-col items-center text-center text-primary-ink">

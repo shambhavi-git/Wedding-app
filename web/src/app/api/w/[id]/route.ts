@@ -19,7 +19,7 @@ export const GET = handle<{ id: string }>(async (_req, { id }) => {
     );
     if (!me) throw new HttpError(404, "not_member");
     const [wedding] = await tx.query(
-      `select id, title, couple_one, couple_two, city, starts_on::text, ends_on::text, status, pack_id,
+      `select id, title, theme, couple_one, couple_two, city, starts_on::text, ends_on::text, status, pack_id,
               guest_cap, photo_cap, function_cap, co_host_cap, purge_after::text, welcome_note, family_line, hashtag, tagline, monogram_key,
               (select count(*)::int from public.memberships mm where mm.wedding_id = weddings.id and mm.role = 'guest' and mm.status = 'active') as guests_joined,
               (select count(*)::int from public.media md
@@ -95,6 +95,7 @@ const Patch = z.object({
   welcomeNote: z.string().trim().max(600).nullable().optional(),
   familyLine: z.string().trim().max(160).nullable().optional(),
   tagline: z.string().trim().max(120).nullable().optional(),
+  theme: z.enum(["rajputana", "blossom"]).optional(),
   hashtag: z
     .string()
     .trim()
@@ -119,6 +120,7 @@ export const PATCH = handle<{ id: string }>(async (req, { id }) => {
     family_line: b.familyLine,
     hashtag: b.hashtag,
     tagline: b.tagline,
+    theme: b.theme,
   };
   const sets: string[] = [];
   const vals: unknown[] = [id];

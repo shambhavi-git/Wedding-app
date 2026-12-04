@@ -7,7 +7,10 @@ import { useBundle } from "@/lib/client/wedding";
 import { can } from "@/lib/client/types";
 import { prepareMonogram, putToTarget } from "@/lib/client/image";
 import { BackHeader, Field, Monogram, Toggle, useConfirm, useToast } from "@/components/ui/kit";
-import { IconCard, IconUpload } from "@/components/motifs/Icons";
+import { IconCard, IconCheck, IconUpload } from "@/components/motifs/Icons";
+import { FloralCorner, Bouquet } from "@/components/motifs/Blossom";
+import { MarigoldToran, ArchFrame } from "@/components/motifs/Ornaments";
+import { lookOf } from "@/lib/client/look";
 
 /**
  * The couple's own touch: their hashtag, a line of their own and the initials
@@ -27,6 +30,20 @@ export default function Touch() {
   const [preview, setPreview] = useState<{ blob: Blob; url: string } | null>(null);
   const [lastFile, setLastFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  async function setLook(theme: "rajputana" | "blossom") {
+    if (lookOf(w.theme) === lookOf(theme)) return;
+    setBusy(true);
+    try {
+      await api(`/api/w/${w.id}`, { method: "PATCH", body: { theme } });
+      await b.refresh();
+      toast(theme === "blossom" ? "Blossom look on - guests see it straight away" : "Royal look on - guests see it straight away");
+    } catch (e) {
+      toast(friendly(e), "error");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function save() {
     setBusy(true);
@@ -88,6 +105,43 @@ export default function Touch() {
     <main className="page pb-10">
       <BackHeader kicker="Make it yours" title="Your wedding's touch" back={`/w/${w.id}/admin/more`} />
       <fieldset disabled={!editable || busy} className="space-y-5 px-4">
+        <section className="card space-y-3 p-5">
+          <div>
+            <h2 className="font-display text-2xl font-semibold text-primary">Your wedding&apos;s look</h2>
+            <p className="text-[15px] text-ink-soft">The whole app for you and every guest. Change it any time.</p>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <LookCard
+              name="Royal"
+              note="Maroon, gold, marigolds"
+              on={lookOf(w.theme) === "royal"}
+              onPick={() => void setLook("rajputana")}
+              preview={
+                <div className="relative h-full w-full overflow-hidden rounded-xl" style={{ background: "radial-gradient(90% 70% at 50% 20%, #9b1b33, #3f0a14)" }}>
+                  <MarigoldToran className="absolute inset-x-0 top-0 aspect-[13/2] w-full" />
+                  <ArchFrame className="absolute inset-x-4 bottom-2 top-7 text-[#e3c07a]" />
+                  <p className="absolute inset-x-0 top-[52%] text-center font-script text-2xl text-[#e3c07a]">{(w.couple_one ?? "A").charAt(0)} &amp; {(w.couple_two ?? "V").charAt(0)}</p>
+                </div>
+              }
+            />
+            <LookCard
+              name="Blossom"
+              note="Soft watercolour florals"
+              on={lookOf(w.theme) === "blossom"}
+              onPick={() => void setLook("blossom")}
+              preview={
+                <div className="relative h-full w-full overflow-hidden rounded-xl" style={{ background: "radial-gradient(80% 60% at 0% 0%, #f7dfe3, transparent 70%), radial-gradient(70% 60% at 100% 100%, #dfe7f1, transparent 70%), #fdf7f4" }}>
+                  <Bouquet className="absolute left-1/2 top-2 h-10 w-20 -translate-x-1/2" />
+                  <ArchFrame className="absolute inset-x-4 bottom-2 top-7 text-[#c09658]" />
+                  <p className="absolute inset-x-0 top-[52%] text-center font-script text-2xl text-[#a8566f]">{(w.couple_one ?? "A").charAt(0)} &amp; {(w.couple_two ?? "V").charAt(0)}</p>
+                  <FloralCorner className="absolute -bottom-2 -left-3 h-16 w-16" />
+                  <FloralCorner flip className="absolute -bottom-2 -right-3 h-16 w-16" />
+                </div>
+              }
+            />
+          </div>
+        </section>
+
         <Link href={`/w/${w.id}/admin/invite`} className="card flex items-center gap-3 p-4">
           <IconCard className="h-7 w-7 flex-none text-primary" />
           <span className="text-[15px] text-ink-soft">Have the invitation? <span className="font-semibold text-primary">Read it</span> and we pick up your hashtag for you. Or fill everything in here.</span>
@@ -149,5 +203,24 @@ export default function Touch() {
       </fieldset>
       {node}
     </main>
+  );
+}
+
+function LookCard({ name, note, on, onPick, preview }: { name: string; note: string; on: boolean; onPick: () => void; preview: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      aria-pressed={on}
+      className={`relative flex flex-col gap-2 rounded-2xl p-2 text-left ring-2 transition ${on ? "bg-gold-pale/60 ring-primary" : "bg-surface ring-line-soft"}`}
+    >
+      <div className="aspect-[3/4] w-full">{preview}</div>
+      <span className="px-1">
+        <span className="flex items-center gap-1.5 font-display text-lg font-semibold text-primary">
+          {name} {on && <IconCheck className="h-4 w-4" />}
+        </span>
+        <span className="block text-xs text-ink-soft">{note}</span>
+      </span>
+    </button>
   );
 }

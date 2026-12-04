@@ -15,6 +15,7 @@ import { BlessingCard } from "@/components/app/Blessings";
 import { AdminInviteBanner } from "@/components/app/AdminInviteBanner";
 import { Countdown } from "@/components/ui/kit";
 import { ArchFrame, CornerFlourish, LotusDivider, MarigoldToran } from "@/components/motifs/Ornaments";
+import { Bouquet, FloralCorner, FloralSwag } from "@/components/motifs/Blossom";
 import { Mandala } from "@/components/motifs/Mandala";
 import { Namaste } from "@/components/motifs/Namaste";
 import { IconCalendar, IconChat, IconChevronRight, IconClock, IconGallery, IconGift, IconMenu, IconPin, IconPlus, IconShirt } from "@/components/motifs/Icons";
@@ -51,7 +52,8 @@ export default function GuestHome() {
   return (
     <main className="page">
       <header className="relative px-5 pt-[max(env(safe-area-inset-top),10px)]">
-        <MarigoldToran className="pointer-events-none absolute inset-x-0 top-0 aspect-[13/2] w-full" />
+        <MarigoldToran className="royal-only pointer-events-none absolute inset-x-0 top-0 aspect-[13/2] w-full" />
+        <FloralSwag className="blossom-only pointer-events-none absolute inset-x-0 -top-2 h-32 w-full" />
         <div className="absolute left-3 top-[max(env(safe-area-inset-top),12px)] z-20"><LangToggle /></div>
         <div className="relative pt-12 text-center">
           <Namaste className="rise mx-auto h-9 w-9 text-gold-deep" />
@@ -65,7 +67,10 @@ export default function GuestHome() {
       ) : (
       <section className="relative mx-auto mt-3 flex h-[400px] max-w-[330px] flex-col items-center justify-center px-8 text-center">
         <ArchFrame animate className="absolute inset-0 h-full w-full text-gold" />
-        <Mandala className="absolute top-9 h-14 w-14 text-gold/60" />
+        <Mandala className="royal-only absolute top-9 h-14 w-14 text-gold/60" />
+        <Bouquet className="blossom-only absolute top-6 h-16 w-28" />
+        <FloralCorner className="blossom-only sway pointer-events-none absolute -bottom-4 -left-10 h-36 w-36" />
+        <FloralCorner flip className="blossom-only sway-r pointer-events-none absolute -bottom-4 -right-10 h-36 w-36" />
         <p className="rise kicker mt-14" style={{ "--i": 2 } as React.CSSProperties}>{t("The wedding of")}</p>
         <h1 className="rise mt-2 script text-[56px] text-primary" style={{ "--i": 3 } as React.CSSProperties}>
           {w.couple_one}
