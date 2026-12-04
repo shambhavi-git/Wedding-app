@@ -119,7 +119,7 @@ export default function GuestHome() {
         {up && (
           <Link
             href={`${base}/f/${up.fn.id}`}
-            className={`rise block p-5 ${upLook ? "fn-banner rounded-[22px] shadow-xl" : "card-dark"}`}
+            className={`tap tap-soft rise block p-5 ${upLook ? "fn-banner rounded-[22px] shadow-xl" : "card-dark"}`}
             style={{ "--i": 8, ...(upLook ? { "--fn-from": upLook.from, "--fn-to": upLook.to } : {}) } as React.CSSProperties}
           >
             {upLook ? <FunctionArt look={upLook} /> : <Mandala className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 text-gold-light/10" />}
@@ -157,7 +157,7 @@ export default function GuestHome() {
         {tiles.length > 0 && (
           <div className="grid grid-cols-2 gap-3">
             {tiles.map((t, i) => (
-              <Link key={t.href} href={t.href} className="rise card flex flex-col items-start gap-3 p-4 active:scale-[0.98]" style={{ "--i": 10 + i } as React.CSSProperties}>
+              <Link key={t.href} href={t.href} className="tap rise card flex flex-col items-start gap-3 p-4" style={{ "--i": 10 + i } as React.CSSProperties}>
                 <span className="grid h-11 w-11 place-items-center rounded-2xl bg-gold-pale/70 text-primary ring-1 ring-line-soft"><t.icon className="h-6 w-6" /></span>
                 <span>
                   <span className="block font-display text-xl font-semibold text-primary">{t.label}</span>
@@ -169,7 +169,7 @@ export default function GuestHome() {
         )}
 
         {mode !== "installed" && (
-          <button onClick={() => setInstall(true)} className="rise card flex w-full items-center gap-3 p-4 text-left" style={{ "--i": 14 } as React.CSSProperties}>
+          <button onClick={() => setInstall(true)} className="tap tap-soft rise card flex w-full items-center gap-3 p-4 text-left" style={{ "--i": 14 } as React.CSSProperties}>
             <span className="grid h-11 w-11 place-items-center rounded-2xl bg-primary text-gold-light"><IconPlus className="h-5 w-5" /></span>
             <span className="flex-1">
               <span className="block font-display text-lg font-semibold text-ink">{t("Add to your home screen")}</span>

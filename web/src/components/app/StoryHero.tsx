@@ -28,7 +28,7 @@ export function StoryHero({ photos, one, two, dates, city }: { photos: Photo[]; 
         <button
           onClick={() => setOpen(true)}
           aria-label="Open our story"
-          className="absolute inset-x-[7%] bottom-[3%] top-[6%] overflow-hidden rounded-t-[999px] bg-bg-deep"
+          className="tap tap-soft absolute inset-x-[7%] bottom-[3%] top-[6%] overflow-hidden rounded-t-[999px] bg-bg-deep"
         >
           {photos.map((p, n) => (
             <div key={p.id} className="absolute inset-0 transition-opacity duration-[1800ms] ease-in-out" style={{ opacity: n === i ? 1 : 0 }}>

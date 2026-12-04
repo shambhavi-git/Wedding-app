@@ -5,7 +5,7 @@ import { api, friendly } from "@/lib/client/api";
 import { useBundle } from "@/lib/client/wedding";
 import { tr } from "@/lib/client/i18n";
 import { Sheet, useToast } from "@/components/ui/kit";
-import { IconLetter, IconChevronRight } from "@/components/motifs/Icons";
+import { IconCheck, IconLetter, IconChevronRight } from "@/components/motifs/Icons";
 import { CornerFlourish } from "@/components/motifs/Ornaments";
 
 /** Guest home card: write a few words straight to the couple's inbox. */
@@ -15,7 +15,7 @@ export function BlessingCard() {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState(0);
   const couple = `${b.wedding.couple_one ?? ""} & ${b.wedding.couple_two ?? ""}`;
 
   async function send() {
@@ -25,7 +25,7 @@ export function BlessingCard() {
       await api(`/api/w/${b.wedding.id}/blessings`, { body: { body: text.trim() } });
       setText("");
       setOpen(false);
-      setSent(true);
+      setSent((n) => n + 1);
       toast(tr("Sent - only {couple} will read it", { couple }));
     } catch (e) {
       toast(friendly(e), "error");
@@ -36,9 +36,20 @@ export function BlessingCard() {
 
   return (
     <>
-      <button onClick={() => setOpen(true)} className="rise card-royal relative flex w-full items-center gap-3 p-4 text-left" style={{ "--i": 9 } as React.CSSProperties}>
+      <button onClick={() => setOpen(true)} className="tap tap-soft rise card-royal relative flex w-full items-center gap-3 p-4 text-left" style={{ "--i": 9 } as React.CSSProperties}>
         <CornerFlourish className="absolute right-2 top-2 h-7 w-7 rotate-90 text-gold/40" />
-        <span className="grid h-12 w-12 flex-none place-items-center rounded-2xl bg-primary text-gold-light"><IconLetter className="h-6 w-6" /></span>
+        <span className="relative grid h-12 w-12 flex-none place-items-center rounded-2xl bg-primary text-gold-light">
+          {sent ? (
+            // Sent: the letter flies off to the couple and a tick blooms in its place.
+            <span key={sent} className="grid place-items-center" aria-hidden="true">
+              <span className="sent-ring absolute inset-0 rounded-2xl ring-2 ring-gold-light" />
+              <IconLetter className="letter-fly absolute h-6 w-6" />
+              <IconCheck className="sent-tick h-6 w-6" />
+            </span>
+          ) : (
+            <IconLetter className="h-6 w-6" />
+          )}
+        </span>
         <span className="flex-1">
           <span className="block font-display text-xl font-semibold text-primary">{sent ? tr("Write another blessing") : tr("Leave a blessing")}</span>
           <span className="text-sm text-ink-soft">{tr("A few words for {couple}. Only they read it.", { couple })}</span>

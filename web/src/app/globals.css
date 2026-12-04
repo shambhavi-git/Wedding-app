@@ -539,6 +539,53 @@ html[lang="hi"] [class*="tracking-"] { letter-spacing: 0.01em !important; }
 .sheet { animation: sheet-up 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .backdrop { animation: fade 0.3s ease both; }
 
+/* Micro-interactions: short, transform/opacity only. They use the separate
+   `scale`/`translate` properties so they combine with entrance animations
+   (.rise holds a transform) instead of fighting them. */
+.tap { transition: scale 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+.tap:active { scale: var(--tap-scale, 0.96); transition-duration: 0.06s; }
+.tap-soft { --tap-scale: 0.985; }
+/* Photos fade and settle in once loaded; the tile already has its size. */
+.img-in { opacity: 0; scale: 1.06; transition: opacity 0.35s ease, scale 0.55s cubic-bezier(0.22, 1, 0.36, 1); }
+.img-in.is-loaded { opacity: 1; scale: 1; }
+.lb-img { opacity: 0; transition: opacity 0.3s ease; }
+.lb-img.is-loaded { opacity: 1; }
+/* Guest tab bar: a gold bar glides to the active tab; its icon gives a small hop. */
+.tab-ind { transition: translate 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease; }
+@keyframes tab-pop { 0% { scale: 0.82; } 55% { scale: 1.12; } 100% { scale: 1; } }
+.tab-pop { animation: tab-pop 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
+/* Camera: a quick shutter blink, the button squeezes, and the shot flies to the corner. */
+@keyframes shutter { 0%, 100% { scale: 1 0; } 45%, 55% { scale: 1 1; } }
+.shutter-top, .shutter-bottom { position: absolute; inset-inline: 0; height: 50%; background: #000; animation: shutter 0.2s ease-in-out both; }
+.shutter-top { top: 0; transform-origin: top; }
+.shutter-bottom { bottom: 0; transform-origin: bottom; }
+@keyframes shot-flash { from { opacity: 0.55; } to { opacity: 0; } }
+.shot-flash { animation: shot-flash 0.35s ease-out 0.1s both; }
+@keyframes shutter-press { 0% { scale: 1; } 35% { scale: 0.8; } 100% { scale: 1; } }
+.shutter-press { animation: shutter-press 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes thumb-bump { 0% { scale: 1; } 40% { scale: 1.14; } 100% { scale: 1; } }
+.thumb-bump { animation: thumb-bump 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+/* Progress bars fill from the left the first time they're seen. */
+.fill-bar { translate: -100% 0; transition: translate 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.1s; }
+/* Shagun paid: a gold seal blooms in the middle, then fades. */
+@keyframes seal-pop {
+  0% { opacity: 0; scale: 0.5; }
+  18% { opacity: 1; scale: 1.08; }
+  28% { scale: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; scale: 1.04; }
+}
+.seal-pop { animation: seal-pop 2s cubic-bezier(0.22, 1, 0.36, 1) both; }
+/* Blessing sent: the letter flies off, a tick blooms in its place. */
+@keyframes letter-fly {
+  0% { translate: 0 0; rotate: 0deg; scale: 1; opacity: 1; }
+  100% { translate: 34px -46px; rotate: -16deg; scale: 0.5; opacity: 0; }
+}
+.letter-fly { animation: letter-fly 0.7s cubic-bezier(0.5, 0, 0.75, 0) 0.15s both; }
+.sent-tick { animation: bloom-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.6s both; }
+@keyframes sent-ring { 0% { opacity: 0.7; scale: 0.9; } 100% { opacity: 0; scale: 1.7; } }
+.sent-ring { animation: sent-ring 0.9s ease-out 0.6s both; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

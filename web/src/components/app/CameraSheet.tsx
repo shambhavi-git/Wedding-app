@@ -28,12 +28,15 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const pickRef = useRef<HTMLInputElement>(null);
+  const viewRef = useRef<HTMLDivElement>(null);
+  const thumbRef = useRef<HTMLButtonElement>(null);
+  const flyRef = useRef<HTMLDivElement>(null);
   const nativeRef = useRef<HTMLInputElement>(null);
   const [facing, setFacing] = useState<"environment" | "user">("environment");
   const [status, setStatus] = useState<"starting" | "live" | "denied" | "unavailable">("starting");
   const [torchOn, setTorchOn] = useState(false);
   const [canTorch, setCanTorch] = useState(false);
-  const [flash, setFlash] = useState(false);
+  const [shotNo, setShotNo] = useState(0);
   const [shots, setShots] = useState<string[]>([]);
   const [sent, setSent] = useState(0);
   const [fnId, setFnId] = useState<string | null>(null);
@@ -105,9 +108,9 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
   async function shoot() {
     if (!fnId) return setPicker(true);
     if (full) return;
-    setFlash(true);
-    setTimeout(() => setFlash(false), 180);
+    setShotNo((n) => n + 1);
     navigator.vibrate?.(12);
+    flyToCorner();
     const v = videoRef.current;
     if (!v || !v.videoWidth) return toast(tr("The camera isn't ready yet - try again."), "error");
     // Count it straight away; the frame is resized in the background (the
@@ -122,6 +125,58 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
       setSent((n) => Math.max(0, n - 1));
       toast(tr("The camera isn't ready yet - try again."), "error");
     }
+  }
+
+  /**
+   * The shot, as a small white-bordered print, flies from the viewfinder into
+   * the last-photo corner. Drawn from the live video at once (small, so it's
+   * cheap), so it never waits for the full-size photo.
+   */
+  function flyToCorner() {
+    const v = videoRef.current;
+    const view = viewRef.current;
+    const thumb = thumbRef.current;
+    const host = flyRef.current;
+    if (!v?.videoWidth || !view || !thumb || !host || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const V = view.getBoundingClientRect();
+    const T = thumb.getBoundingClientRect();
+    if (!V.width || !V.height) return;
+    // What the viewfinder shows (the video fills it, cropped to fit).
+    const scale = Math.max(V.width / v.videoWidth, V.height / v.videoHeight);
+    const sw = V.width / scale;
+    const sh = V.height / scale;
+    const c = document.createElement("canvas");
+    const k = Math.min(1, 360 / V.width);
+    c.width = Math.round(V.width * k);
+    c.height = Math.round(V.height * k);
+    const ctx = c.getContext("2d");
+    if (!ctx) return;
+    if (facing === "user") {
+      ctx.translate(c.width, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+    c.className = "absolute inset-0 h-full w-full rounded-[18px] ring-[6px] ring-white shadow-2xl";
+    host.replaceChildren(c);
+    // Moves as fractions of the print's own size, so this stays right inside the zoomed laptop frame.
+    const H = host.getBoundingClientRect();
+    const sc = Math.max(T.width / H.width, T.height / H.height);
+    const tx = ((T.left + T.width / 2 - (H.left + H.width / 2)) / H.width) * 100;
+    const ty = ((T.top + T.height / 2 - (H.top + H.height / 2)) / H.height) * 100;
+    const a = c.animate(
+      [
+        { transform: "none", opacity: 0 },
+        { transform: "scale(0.86)", opacity: 1, offset: 0.3 },
+        { transform: `translate(${tx}%, ${ty}%) scale(${sc}) rotate(-8deg)`, opacity: 0.9 },
+      ],
+      { duration: 620, easing: "cubic-bezier(0.55, 0, 0.25, 1)", fill: "forwards" },
+    );
+    a.onfinish = () => {
+      if (host.firstChild === c) host.replaceChildren();
+      thumb.classList.remove("thumb-bump");
+      void thumb.offsetWidth; // restart the bump
+      thumb.classList.add("thumb-bump");
+    };
   }
 
   async function onFiles(files: FileList | null, fromCamera: boolean) {
@@ -166,11 +221,17 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
       </div>
 
       {/* viewfinder */}
-      <div className="relative flex-1 overflow-hidden">
+      <div ref={viewRef} className="relative flex-1 overflow-hidden">
         <video ref={videoRef} playsInline muted autoPlay className={`h-full w-full object-cover ${facing === "user" ? "-scale-x-100" : ""}`} />
         {/* A carved jharokha frame on screen only - photos are saved exactly as taken. */}
         {status === "live" && <ViewfinderFrame />}
-        {flash && <div className="absolute inset-0 bg-white" style={{ animation: "fade 0.18s ease reverse" }} />}
+        {shotNo > 0 && (
+          <div key={shotNo} className="pointer-events-none absolute inset-0" aria-hidden="true">
+            <div className="shot-flash absolute inset-0 bg-white" />
+            <div className="shutter-top" />
+            <div className="shutter-bottom" />
+          </div>
+        )}
         {full ? (
           <Overlay title={tr("Photo space is full")} body={isAdmin(b.me) ? `This wedding has used all ${cap} photos in its pack. Add more space from Pack & payments.` : tr("This wedding's photo space is full. Please let the family know - they can add more.")}>
             {isAdmin(b.me) && <a href={`/w/${b.wedding.id}/admin/billing`} className="btn btn-gold mt-5">Add photo space</a>}
@@ -191,14 +252,15 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
         ) : null}
         {sent > 0 && (
           <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-4 py-1.5 text-sm backdrop-blur" aria-live="polite">
-            {sent} sent to {chosen?.name}{q.waiting ? ` · ${q.waiting} uploading` : " · all uploaded"}
+            {tr("{n} sent to {name}", { n: sent, name: chosen ? tr(chosen.name) : "" })} · {q.waiting ? tr("{n} uploading", { n: q.waiting }) : tr("all uploaded")}
           </div>
         )}
+        <div ref={flyRef} className="pointer-events-none absolute inset-[12%] z-[5]" aria-hidden="true" />
       </div>
 
       {/* controls */}
       <div className="safe-bottom flex items-center justify-between bg-black px-8 pt-5">
-        <button onClick={() => pickRef.current?.click()} aria-label="Choose from gallery" className="relative h-14 w-14 overflow-hidden rounded-2xl bg-white/10 ring-2 ring-white/30">
+        <button ref={thumbRef} onClick={() => pickRef.current?.click()} aria-label="Choose from gallery" className="tap relative h-14 w-14 overflow-hidden rounded-2xl bg-white/10 ring-2 ring-white/30">
           {shots[0] ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img key={shots[0]} src={shots[0]} alt="Last photo" className="scale-in h-full w-full object-cover" />
@@ -210,11 +272,11 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
           onClick={() => void shoot()}
           disabled={status !== "live" || !gallery}
           aria-label="Take photo"
-          className="grid h-20 w-20 place-items-center rounded-full ring-4 ring-gold-light transition active:scale-90 disabled:opacity-40"
+          className="tap grid h-20 w-20 place-items-center rounded-full ring-4 ring-gold-light [--tap-scale:0.9] disabled:opacity-40"
         >
-          <span className="h-16 w-16 rounded-full bg-gradient-to-b from-white to-gold-pale" />
+          <span key={shotNo} className={`h-16 w-16 rounded-full bg-gradient-to-b from-white to-gold-pale ${shotNo ? "shutter-press" : ""}`} />
         </button>
-        <button onClick={() => setFacing((f) => (f === "environment" ? "user" : "environment"))} aria-label="Switch camera" className="grid h-14 w-14 place-items-center rounded-full bg-white/10">
+        <button onClick={() => setFacing((f) => (f === "environment" ? "user" : "environment"))} aria-label="Switch camera" className="tap grid h-14 w-14 place-items-center rounded-full bg-white/10">
           <IconRefresh className="h-7 w-7" />
         </button>
       </div>

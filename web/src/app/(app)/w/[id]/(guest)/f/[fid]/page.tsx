@@ -39,7 +39,7 @@ export default function FunctionPage() {
       {look ? (
         <header className="fn-banner rise mb-4 rounded-b-[32px] px-4 pb-8 pt-[max(env(safe-area-inset-top),14px)]" style={{ "--fn-from": look.from, "--fn-to": look.to } as React.CSSProperties}>
           <FunctionArt look={look} />
-          <Link href={`/w/${b.wedding.id}/itinerary`} aria-label={t("Itinerary")} className="relative grid h-11 w-11 place-items-center rounded-full bg-white/20 backdrop-blur-sm">
+          <Link href={`/w/${b.wedding.id}/itinerary`} aria-label={t("Itinerary")} className="tap relative grid h-11 w-11 place-items-center rounded-full bg-white/20 backdrop-blur-sm">
             <IconChevronLeft className="h-6 w-6" />
           </Link>
           <div className="relative mt-6 text-center">
