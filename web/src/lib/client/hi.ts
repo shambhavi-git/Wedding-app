@@ -308,4 +308,7 @@ export const HI: Record<string, string> = {
   "Say hello to start the conversation.": "बातचीत शुरू करने के लिए नमस्ते कहें।",
   "Write an announcement…": "सूचना लिखें…",
   "Only admins post here.": "यहाँ सिर्फ़ एडमिन लिखते हैं।",
+  // ---------------------------------------------------------------- camera counter
+  "{n} sent to {name}": "{n} {name} में भेजी गईं",
+  "all uploaded": "सब अपलोड हो गईं",
 };

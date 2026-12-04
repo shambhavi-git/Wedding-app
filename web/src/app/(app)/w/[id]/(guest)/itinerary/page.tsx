@@ -54,7 +54,7 @@ export default function Itinerary() {
                     <span className={`absolute -left-[33px] top-6 h-4 w-4 rotate-45 border border-gold ${live ? "bg-gold" : "bg-surface"}`} />
                     <Link
                       href={`/w/${b.wedding.id}/f/${f.id}`}
-                      className={`${look ? "fn-banner rounded-[22px] shadow-lg" : live ? "card-dark" : "card-royal"} relative flex items-center gap-3 p-5 active:scale-[0.99] ${look && live ? "ring-2 ring-gold-light" : ""}`}
+                      className={`${look ? "fn-banner rounded-[22px] shadow-lg" : live ? "card-dark" : "card-royal"} tap tap-soft relative flex items-center gap-3 p-5 ${look && live ? "ring-2 ring-gold-light" : ""}`}
                       style={look ? ({ "--fn-from": look.from, "--fn-to": look.to } as React.CSSProperties) : undefined}
                     >
                       {look && <FunctionArt look={look} className="opacity-70" />}
