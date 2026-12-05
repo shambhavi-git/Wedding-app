@@ -78,7 +78,21 @@ export default function Guests() {
         {loading ? (
           <div className="py-12"><Spinner /></div>
         ) : !list.length ? (
-          <Empty icon={<IconUsers className="h-8 w-8" />} title={tab === "removed" ? "Nobody removed" : "No one here yet"} body={tab === "guests" ? "Share your wedding link - guests appear here as they join." : undefined} />
+          q.trim() && (tab === "guests" ? guests : members).length ? (
+            <Empty
+              icon={<IconUsers className="h-8 w-8" />}
+              title={`No one called “${q.trim()}”`}
+              body="Check the spelling, or search part of the name."
+              action={<button className="btn btn-ghost" onClick={() => setQ("")}>Clear search</button>}
+            />
+          ) : (
+            <Empty
+              icon={<IconUsers className="h-8 w-8" />}
+              title={tab === "removed" ? "Nobody removed" : "No one here yet"}
+              body={tab === "guests" ? (b.wedding.status === "draft" ? "Guests can join once you choose a pack. Your link is ready to share." : "Send your wedding link on WhatsApp - guests appear here as they join.") : undefined}
+              action={tab === "guests" ? <Link href={`/w/${b.wedding.id}/admin/share`} className="btn btn-primary"><IconShare className="h-4 w-4" /> Share the wedding link</Link> : undefined}
+            />
+          )
         ) : (
           <ul className="card divide-y divide-line-soft overflow-hidden">
             {list.map((m) => (
