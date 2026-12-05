@@ -26,7 +26,8 @@ const step = (s) => console.log(`\n== ${s}`);
 // India time helpers for the "live now" function.
 const ist = (d) => new Date(d.getTime() + 5.5 * 3600e3).toISOString();
 const now = new Date();
-const today = ist(now).slice(0, 10);
+// The function starts an hour ago: take its date from that moment (just after midnight it is yesterday).
+const today = ist(new Date(now.getTime() - 3600e3)).slice(0, 10);
 const startT = ist(new Date(now.getTime() - 3600e3)).slice(11, 16);
 const endT = ist(new Date(now.getTime() + 3 * 3600e3)).slice(11, 16);
 
@@ -78,7 +79,7 @@ const weddingId = o.url().match(/\/w\/([0-9a-f-]{36})/)[1];
 step("plan: add a function live now");
 await o.goto(`${base}/w/${weddingId}/admin/plan`);
 await o.getByRole("button", { name: "Add", exact: true }).first().click();
-await o.getByRole("dialog").getByLabel("Name").fill("Sangeet");
+await o.getByRole("dialog").getByLabel("Another function's name").fill("Sangeet");
 await o.getByRole("dialog").getByLabel("Date").fill(today);
 await o.getByRole("dialog").getByLabel("Starts").fill(startT);
 await o.getByRole("button", { name: "Add and add details" }).click();
@@ -100,6 +101,19 @@ await o.getByLabel("Dish 1").fill("Dal Baati Churma");
 await o.getByRole("button", { name: "Add a dish" }).click();
 await o.getByLabel("Dish 2").fill("Laal Maas");
 await o.getByRole("dialog").getByRole("button", { name: "Non-veg" }).nth(1).click();
+// Enter adds the next dish row; pasting a list makes one row per dish.
+await o.getByLabel("Dish 2").press("Enter");
+await o.getByLabel("Dish 3").waitFor();
+await o.getByLabel("Dish 3").evaluate((el) => {
+  const dt = new DataTransfer();
+  dt.setData("text/plain", "Ghevar\nMoong Dal Halwa\n");
+  el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+});
+await o.getByLabel("Dish 4").waitFor({ timeout: 5000 });
+if ((await o.getByLabel("Dish 3").inputValue()) !== "Ghevar" || (await o.getByLabel("Dish 4").inputValue()) !== "Moong Dal Halwa") throw new Error("Pasting a dish list did not make one row per dish");
+await o.getByRole("dialog").getByRole("button", { name: "Sweet" }).nth(2).click();
+await o.getByRole("dialog").getByRole("button", { name: "Sweet" }).nth(3).click();
+await shot(o, "09b-menu-dishes");
 await o.getByRole("button", { name: "Save menu" }).click();
 await o.waitForURL(/\/admin\/plan$/, { timeout: 10000 });
 await o.waitForTimeout(600);
@@ -111,6 +125,18 @@ await o.getByRole("dialog").getByLabel("Starts").fill("10:00");
 await o.getByRole("button", { name: "Add and add details" }).click();
 await o.waitForURL(/\/plan\/[0-9a-f-]{36}/);
 await o.goto(`${base}/w/${weddingId}/admin/plan`);
+// Several functions in one go, with a venue picked inline (dates far ahead so
+// they never count as "happening now" for the photo steps below).
+const later = ist(new Date(now.getTime() + 200 * 86400e3)).slice(0, 10);
+await o.getByRole("button", { name: "Add", exact: true }).first().click();
+await o.getByRole("dialog").getByRole("button", { name: "Ganesh Puja" }).click();
+await o.getByRole("dialog").getByRole("button", { name: "Tilak" }).click();
+await o.getByRole("dialog").getByLabel("Date for Ganesh Puja").fill(later);
+await o.getByRole("dialog").getByLabel("Date for Tilak").fill(later);
+await o.getByRole("dialog").getByLabel("Venue").selectOption({ label: "City Palace" });
+await shot(o, "09c-add-several");
+await o.getByRole("button", { name: "Add 2 functions" }).click();
+await o.getByRole("link", { name: /Tilak/ }).waitFor({ timeout: 10000 });
 await o.waitForTimeout(800);
 await shot(o, "10-plan");
 
