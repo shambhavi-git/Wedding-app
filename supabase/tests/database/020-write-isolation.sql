@@ -119,6 +119,18 @@ returns table (tbl text, op text, stmt text) language sql stable as $$
     ('couple_photos', 'update', format($q$update public.couple_photos set status = 'live', sort = 5 where wedding_id = %L$q$, tests.w(w))),
     ('couple_photos', 'delete', format($q$delete from public.couple_photos where wedding_id = %L$q$, tests.w(w))),
 
+    ('game_questions', 'insert', format($q$insert into public.game_questions (wedding_id, kind, prompt, created_by) values (%L, 'couple', 'x', auth.uid())$q$, tests.w(w))),
+    ('game_questions', 'update', format($q$update public.game_questions set prompt = prompt, correct = 0 where wedding_id = %L$q$, tests.w(w))),
+    ('game_questions', 'delete', format($q$delete from public.game_questions where wedding_id = %L$q$, tests.w(w))),
+
+    ('game_answers', 'insert', format($q$insert into public.game_answers (wedding_id, question_id, user_id, choice) values (%L, %L, auth.uid(), 1)$q$, tests.w(w), tests.id('gq', w || '_trivia'))),
+    ('game_answers', 'update', format($q$update public.game_answers set choice = 1 where wedding_id = %L$q$, tests.w(w))),
+    ('game_answers', 'delete', format($q$delete from public.game_answers where wedding_id = %L$q$, tests.w(w))),
+
+    ('game_settings', 'insert', format($q$insert into public.game_settings (wedding_id, revealed_at) values (%L, now())$q$, tests.w(w))),
+    ('game_settings', 'update', format($q$update public.game_settings set revealed_at = now() where wedding_id = %L$q$, tests.w(w))),
+    ('game_settings', 'delete', format($q$delete from public.game_settings where wedding_id = %L$q$, tests.w(w))),
+
     ('features', 'insert', $q$insert into public.features (id, kind, name, description, sort) values ('free', 'section', 'x', 'x', 1)$q$),
     ('features', 'update', $q$update public.features set name = name$q$),
     ('features', 'delete', $q$delete from public.features$q$),

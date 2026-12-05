@@ -88,7 +88,8 @@ returns text[] language sql immutable as $$
     'join_links', 'memberships', 'membership_groups', 'function_access', 'media',
     'media_reports', 'orders', 'audit_log', 'parse_jobs', 'wedding_features',
     'shagun_settings', 'shagun_goals', 'shagun_notes', 'removal_requests',
-    'chat_rooms', 'chat_members', 'chat_messages', 'blessings', 'couple_photos'
+    'chat_rooms', 'chat_members', 'chat_messages', 'blessings', 'couple_photos',
+    'game_questions', 'game_answers', 'game_settings'
   ]
 $$;
 
@@ -225,6 +226,14 @@ begin
     insert into public.couple_photos (wedding_id, id, storage_key, status) values
       (wid, tests.id('cp', w || '_live'), 'w/' || wid || '/c/' || tests.id('cp', w || '_live') || '.jpg', 'live'),
       (wid, tests.id('cp', w || '_pending'), 'w/' || wid || '/c/' || tests.id('cp', w || '_pending') || '.jpg', 'pending');
+    -- Couple games (Shahi only, so locked for guests on Utsav): one "who's more
+    -- likely" and one trivia question, the guest's answer, and the settings row.
+    insert into public.game_questions (wedding_id, id, kind, prompt, options, correct, sort, created_by) values
+      (wid, tests.id('gq', w || '_couple'), 'couple', 'Who is the better dancer?', '{}', null, 1, tests.u(w || '_owner')),
+      (wid, tests.id('gq', w || '_trivia'), 'trivia', 'Where did they first meet?', '{College,Office}', 1, 2, tests.u(w || '_owner'));
+    insert into public.game_answers (wedding_id, question_id, user_id, choice)
+    values (wid, tests.id('gq', w || '_couple'), tests.u(w || '_guest'), 0);
+    insert into public.game_settings (wedding_id, updated_by) values (wid, tests.u(w || '_owner'));
   end loop;
 end;
 $$;

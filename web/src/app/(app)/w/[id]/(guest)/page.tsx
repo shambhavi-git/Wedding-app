@@ -16,6 +16,7 @@ import { StoryHero } from "@/components/app/StoryHero";
 import { BlessingCard } from "@/components/app/Blessings";
 import { AdminInviteBanner } from "@/components/app/AdminInviteBanner";
 import { Countdown } from "@/components/ui/kit";
+import { IconGames } from "@/components/games/shared";
 import { ArchFrame, CornerFlourish, LotusDivider, MarigoldToran } from "@/components/motifs/Ornaments";
 import { Bouquet, FloralCorner, FloralSwag } from "@/components/motifs/Blossom";
 import { Mandala } from "@/components/motifs/Mandala";
@@ -49,6 +50,7 @@ export default function GuestHome() {
     { href: `${base}/gallery`, label: t("Gallery"), sub: t("Live photos"), icon: IconGallery, show: sectionLive(b, "gallery") },
     { href: `${base}/shagun`, label: t("Shagun"), sub: t("Bless the couple"), icon: IconGift, show: sectionLive(b, "shagun") && Boolean(b.shagun) },
     { href: `${base}/chat`, label: t("Chat"), sub: t("Announcements & groups"), icon: IconChat, show: sectionLive(b, "chat") },
+    { href: `${base}/games`, label: t("Games"), sub: t("Couple quiz"), icon: IconGames, show: sectionLive(b, "games") },
   ].filter((t) => t.show);
   const story = sectionLive(b, "couple_story") && b.couplePhotos.length > 0;
 

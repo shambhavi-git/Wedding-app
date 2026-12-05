@@ -69,7 +69,7 @@ check("create wedding", r.status === 200 && r.json.id, r.json);
 const W = r.json.id;
 
 r = await owner("GET", `/api/w/${W}`);
-check("bundle: draft, owner, every feature greyed", r.json.wedding?.status === "draft" && r.json.me?.role === "owner" && r.json.features?.length === 12 && r.json.features.every((f) => !f.included), r.json);
+check("bundle: draft, owner, every feature greyed", r.json.wedding?.status === "draft" && r.json.me?.role === "owner" && r.json.features?.length === 13 && r.json.features.every((f) => !f.included), r.json);
 
 r = await owner("GET", `/api/w/${W}/links`);
 const weddingLink = r.json.links?.find((l) => l.role === "guest" && !l.function_id);
@@ -247,6 +247,12 @@ check("owner reads it with the guest's name", r.json.blessings?.[0]?.sender_name
 r = await owner("PATCH", `/api/w/${W}/blessings`);
 check("owner marks blessings read", r.status === 200, r.json);
 
+// ---- Couple quiz & games are Shahi: locked on Utsav
+r = await owner("POST", `/api/w/${W}/games`, { action: "ensure" });
+check("games: no standard questions on Utsav", r.status === 403 && r.json.error === "feature_locked", r.json);
+r = await guest("GET", `/api/w/${W}/games`);
+check("games: guests on Utsav are refused", r.status === 403 && r.json.error === "feature_locked", r.json);
+
 // ---- Chat and rooms are Shahi
 r = await owner("GET", `/api/w/${W}/chat`);
 check("no chat on Utsav", r.json.rooms?.length === 0, r.json);
@@ -260,6 +266,50 @@ await guest2("POST", `/api/join/${weddingLink.token}`, { name: "Ravi" });
 const people = (await owner("GET", `/api/w/${W}/guests`)).json.members;
 const meeraId = people.find((m) => m.display_name === "Meera").user_id;
 const raviId = people.find((m) => m.display_name === "Ravi").user_id;
+
+// ---- Couple quiz & games (Shahi)
+r = await owner("POST", `/api/w/${W}/games`, { action: "ensure" });
+check("games: 15 standard questions the first time", r.status === 200 && r.json.added === 15 && r.json.questions?.length === 15, r.json);
+r = await owner("POST", `/api/w/${W}/games`, { action: "ensure" });
+check("games: opening again adds nothing", r.json.added === 0 && r.json.questions?.length === 15, r.json);
+const kharcheela = r.json.questions.find((q) => q.standard_key === "kharcheela");
+check("games: kharcheela is there, in Hindi too", kharcheela?.kind === "couple" && Boolean(kharcheela.prompt_hi), kharcheela);
+r = await owner("POST", `/api/w/${W}/games/questions`, { kind: "trivia", prompt: "Where did they first meet?", options: ["College", "A wedding", "Office"], correct: 1 });
+check("games: owner adds trivia with the right answer", r.status === 200 && r.json.questions?.length === 16, r.json);
+const trivia = r.json.id;
+r = await owner("PATCH", `/api/w/${W}/games/questions/${kharcheela.id}`, { prompt: "Who is more kharcheela - Asha or Vikram?" });
+check("games: owner edits a standard question", r.status === 200 && r.json.questions.find((q) => q.id === kharcheela.id)?.prompt === "Who is more kharcheela - Asha or Vikram?", r.json);
+r = await guest("GET", `/api/w/${W}/games`);
+check("games: guest sees every question, no right answers, no votes before answering", r.status === 200 && r.json.questions?.length === 16 && r.json.questions.every((q) => q.correct === null && q.counts === null) && r.json.leaderboard === null, r.json);
+r = await guest("POST", `/api/w/${W}/games/answer`, { questionId: kharcheela.id, choice: 0 });
+check("games: guest answers once and sees the %", r.status === 200 && r.json.question?.my_choice === 0 && r.json.question.total === 1 && r.json.question.counts?.[0] === 1, r.json);
+r = await guest("POST", `/api/w/${W}/games/answer`, { questionId: kharcheela.id, choice: 1 });
+check("games: a second answer is refused", r.status === 409 && r.json.error === "already_answered", r.json);
+r = await guest("POST", `/api/w/${W}/games/answer`, { questionId: trivia, choice: 3 });
+check("games: an answer outside the options is refused", r.status === 400, r.json);
+r = await guest("POST", `/api/w/${W}/games/answer`, { questionId: trivia, choice: 1 });
+check("games: guest gets the trivia right", r.status === 200 && r.json.question?.correct === null, r.json);
+r = await guest2("POST", `/api/w/${W}/games/answer`, { questionId: kharcheela.id, choice: 1 });
+check("games: Ravi votes the other way - 50/50", r.status === 200 && r.json.question?.total === 2 && r.json.question.counts.join() === "1,1", r.json);
+r = await guest("POST", `/api/w/${W}/games`, { action: "reveal", revealed: true });
+check("games: guests cannot reveal", r.status === 403, r.json);
+r = await guest("PATCH", `/api/w/${W}/games/questions/${trivia}`, { correct: 0 });
+check("games: guests cannot change questions", r.status === 403, r.json);
+r = await owner("PATCH", `/api/w/${W}/games/questions/${trivia}`, { options: ["A", "B"] });
+check("games: options are fixed once answered", r.status === 400 && r.json.error === "question_answered", r.json);
+r = await owner("POST", `/api/w/${W}/games`, { action: "reveal", revealed: true });
+check("games: owner reveals", r.status === 200 && r.json.revealed === true, r.json);
+r = await guest("GET", `/api/w/${W}/games`);
+check("games: after the reveal, right answers and the leaderboard", r.json.questions.find((q) => q.id === trivia)?.correct === 1 && r.json.leaderboard?.[0]?.name === "Meera" && r.json.leaderboard[0].score === 1 && r.json.leaderboard[0].is_me, r.json.leaderboard);
+r = await guest2("POST", `/api/w/${W}/games/answer`, { questionId: trivia, choice: 1 });
+check("games: no answering after the reveal", r.status === 409 && r.json.error === "answers_revealed", r.json);
+r = await owner("POST", `/api/w/${W}/games`, { action: "reveal", revealed: false });
+r = await owner("POST", `/api/w/${W}/games`, { action: "remove_standard" });
+check("games: remove all standard questions keeps your own", r.status === 200 && r.json.questions.length === 1 && r.json.questions[0].id === trivia, r.json);
+r = await owner("POST", `/api/w/${W}/games`, { action: "restore" });
+check("games: bring the standard ones back", r.status === 200 && r.json.added === 15 && r.json.questions.length === 16, r.json);
+r = await stranger("GET", `/api/w/${W}/games`);
+check("games: strangers get nothing", r.status === 401 || r.status === 404, r.json);
 
 r = await guest("GET", `/api/w/${W}/chat`);
 const ann = r.json.rooms?.find((x) => x.kind === "announcements");
