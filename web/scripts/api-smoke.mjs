@@ -322,6 +322,87 @@ check("founder console loads", r.status === 200 && r.json.totals?.weddings >= 1 
 r = await guest("GET", "/api/founder");
 check("guests cannot open the founder console", r.status === 401, r.json);
 
+// ---- Our story 2.0: chapters with words, photos or a video link
+const SC = `/api/w/${W}/story/chapters`;
+r = await owner("POST", SC, { title: "How we met", whenLabel: "Monsoon 2019", place: "Delhi", body: "It was raining.", icon: "heart", hidden: false });
+check("owner adds a chapter", r.status === 200 && r.json.id, r.json);
+const CH = r.json.id;
+r = await owner("POST", SC, { starters: ["proposal", "shoot"] });
+check("starter chapters are added as drafts", r.status === 200 && r.json.ids?.length === 2, r.json);
+const [PROP, SHOOT] = r.json.ids ?? [];
+r = await owner("POST", SC, { title: "   " });
+check("a chapter needs a title", r.status === 400, r.json);
+r = await owner("PATCH", `${SC}/${PROP}`, { video: "https://evil.example/watch?v=dQw4w9WgXcQ" });
+check("a link to another site is refused", r.status === 400 && r.json.error === "invalid_video_link", r.json);
+r = await owner("PATCH", `${SC}/${PROP}`, { video: "javascript:alert(1)" });
+check("a script link is refused", r.status === 400 && r.json.error === "invalid_video_link", r.json);
+r = await owner("PATCH", `${SC}/${PROP}`, { video: "https://youtu.be/dQw4w9WgXcQ?si=x", body: "On one knee at sunset.", hidden: false });
+check("a YouTube link is accepted", r.status === 200, r.json);
+r = await owner("PATCH", `${SC}/${SHOOT}`, { video: "https://www.instagram.com/reel/C1a2B3c4D5e/?igsh=x" });
+check("an Instagram reel is accepted", r.status === 200, r.json);
+r = await owner("PATCH", `${SC}/${SHOOT}`, { video: "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view?usp=sharing" });
+check("a Google Drive link is accepted", r.status === 200, r.json);
+const sp = crypto.randomUUID();
+r = await owner("POST", `${SC}/${CH}/photos`, { id: sp, width: 1, height: 1 });
+check("start a chapter photo upload", r.status === 200 && r.json.upload?.url, r.json);
+put = await fetch(new URL(r.json.upload.url, base), { method: "PUT", headers: r.json.upload.headers, body: jpeg });
+check("upload the chapter photo", put.ok, put.status);
+r = await owner("POST", `${SC}/${CH}/photos/${sp}`, { action: "complete" });
+check("chapter photo goes live", r.status === 200, r.json);
+const ghost = crypto.randomUUID();
+await owner("POST", `${SC}/${CH}/photos`, { id: ghost, width: 1, height: 1 });
+r = await owner("POST", `${SC}/${CH}/photos/${ghost}`, { action: "complete" });
+check("a photo that never arrived cannot go live", r.status === 400 && r.json.error === "upload_missing", r.json);
+r = await owner("DELETE", `${SC}/${CH}/photos/${ghost}`);
+check("and is cleared", r.status === 200, r.json);
+r = await owner("PATCH", `${SC}/${CH}`, { video: "https://youtu.be/dQw4w9WgXcQ" });
+check("a chapter with photos cannot also take a video", r.status === 400 && r.json.error === "chapter_has_photos", r.json);
+r = await owner("POST", `${SC}/${PROP}/photos`, { id: crypto.randomUUID(), width: 1, height: 1 });
+check("a chapter with a video cannot also take photos", r.status === 400 && r.json.error === "chapter_has_video", r.json);
+r = await owner("PUT", SC, { order: [PROP, CH, SHOOT] });
+check("owner reorders the chapters", r.status === 200, r.json);
+r = await guest("GET", `/api/w/${W}/story`);
+check(
+  "guest reads published chapters in order, never drafts",
+  r.status === 200 && r.json.chapters?.length === 2 && r.json.chapters[0].id === PROP && r.json.chapters[0].video?.kind === "youtube" &&
+    r.json.chapters[0].video.ref === "dQw4w9WgXcQ" && r.json.chapters[1].photos?.length === 1 && Boolean(r.json.chapters[1].photos[0].url) &&
+    !r.json.chapters.some((c) => c.id === SHOOT),
+  r.json,
+);
+r = await guest("GET", `/api/w/${W}`);
+check("guest home knows there are 2 chapters", r.json.storyChapters === 2, r.json.storyChapters);
+r = await guest("POST", SC, { title: "Forged" });
+check("guests cannot add chapters", r.status === 403, r.json);
+r = await guest("PATCH", `${SC}/${CH}`, { title: "Forged" });
+check("guests cannot edit chapters", r.status === 403, r.json);
+r = await guest("DELETE", `${SC}/${CH}`);
+check("guests cannot delete chapters", r.status === 403, r.json);
+r = await guest("POST", `${SC}/${CH}/photos`, { id: crypto.randomUUID(), width: 1, height: 1 });
+check("guests cannot add chapter photos", r.status === 403, r.json);
+r = await owner("DELETE", `${SC}/${SHOOT}`);
+check("owner deletes a draft chapter", r.status === 200, r.json);
+r = await owner("GET", `/api/w/${W}/story`);
+check("owner sees the remaining chapters", r.json.chapters?.length === 2, r.json.chapters?.length);
+
+// Rasm has no story: a second wedding on the Rasm pack
+r = await owner("POST", "/api/weddings", { coupleOne: "Riya", coupleTwo: "Kabir", displayName: "Riya", startsOn: "2027-03-01", endsOn: "2027-03-01", city: "Jaipur" });
+const W2 = r.json.id;
+r = await owner("POST", `/api/w/${W2}/checkout`, { packId: "shagun", extraGuestBlocks: 0, extraPhotoBlocks: 0 });
+r = await owner("POST", "/api/payments/demo", { orderId: r.json.orderId });
+r = await owner("GET", `/api/w/${W2}`);
+check("second wedding is on Rasm", r.json.wedding?.pack_id === "shagun" && r.json.wedding.status === "active", r.json.wedding);
+r = await owner("POST", `/api/w/${W2}/story/chapters`, { title: "How we met", hidden: false });
+check("Rasm cannot add chapters", r.status === 403 && r.json.error === "feature_locked", r.json);
+r = await owner("POST", `/api/w/${W2}/story/chapters`, { starters: ["met"] });
+check("nor starter chapters", r.status === 403, r.json);
+const link2 = (await owner("GET", `/api/w/${W2}/links`)).json.links?.find((l) => l.role === "guest" && !l.function_id);
+const rasmGuest = jar();
+await rasmGuest("POST", `/api/join/${link2?.token}`, { name: "Neha" });
+r = await rasmGuest("GET", `/api/w/${W2}/story`);
+check("Rasm guests get no story", r.status === 200 && r.json.chapters?.length === 0 && r.json.photos?.length === 0, r.json);
+r = await rasmGuest("GET", `/api/w/${W}/story`);
+check("a guest of another wedding reads nothing of this story", r.status === 200 ? r.json.chapters?.length === 0 : r.status >= 400, r.json);
+
 // ---- Laptop -> phone: the QR signs the phone in once
 r = await owner("POST", "/api/auth/handoff", { next: `/w/${W}/admin` });
 check("laptop gets a one-time phone code", r.status === 200 && /\/h\/[0-9a-f-]{36}$/.test(r.json.url), r.json);

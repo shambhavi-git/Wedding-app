@@ -22,17 +22,17 @@ begin
   -- memberships, membership_groups, function_access, media, media_reports,
   -- orders, audit_log, parse_jobs, wedding_features, shagun_settings,
   -- shagun_goals, shagun_notes, removal_requests, chat_rooms, chat_members, chat_messages,
-  -- blessings, couple_photos  (cohost2 = admin without the shagun permission; chat is Shahi-only)
+  -- blessings, couple_photos, story_chapters, story_photos  (cohost2 = admin without the shagun permission; chat is Shahi-only)
   for r in
     select * from (values
-      ('owner',     array[1, 2, 3, 3, 1, 1, 3, 8, 1, 1, 5, 1, 1, 1, 1, 1, 1, 2, 2, 1, 0, 0, 0, 1, 2]),
-      ('cohost',    array[1, 2, 3, 3, 1, 1, 3, 8, 1, 1, 5, 1, 1, 1, 1, 1, 1, 2, 2, 1, 0, 0, 0, 0, 2]),
-      ('cohost2',   array[1, 2, 3, 3, 1, 1, 3, 8, 1, 1, 5, 1, 1, 1, 1, 1, 1, 2, 0, 1, 0, 0, 0, 0, 2]),
-      ('photog',    array[1, 2, 3, 3, 0, 0, 0, 1, 0, 0, 3, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0, 1]),
-      ('guest_grp', array[1, 1, 2, 2, 0, 0, 0, 1, 0, 0, 3, 1, 0, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 0, 1]),
-      ('guest',     array[1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 1, 1]),
-      ('fnguest',   array[1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0, 1]),
-      ('removed',   array[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+      ('owner',     array[1, 2, 3, 3, 1, 1, 3, 8, 1, 1, 5, 1, 1, 1, 1, 1, 1, 2, 2, 1, 0, 0, 0, 1, 2, 2, 3]),
+      ('cohost',    array[1, 2, 3, 3, 1, 1, 3, 8, 1, 1, 5, 1, 1, 1, 1, 1, 1, 2, 2, 1, 0, 0, 0, 0, 2, 2, 3]),
+      ('cohost2',   array[1, 2, 3, 3, 1, 1, 3, 8, 1, 1, 5, 1, 1, 1, 1, 1, 1, 2, 0, 1, 0, 0, 0, 0, 2, 2, 3]),
+      ('photog',    array[1, 2, 3, 3, 0, 0, 0, 1, 0, 0, 3, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0, 1, 1, 1]),
+      ('guest_grp', array[1, 1, 2, 2, 0, 0, 0, 1, 0, 0, 3, 1, 0, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 0, 1, 1, 1]),
+      ('guest',     array[1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 1, 1, 1, 1]),
+      ('fnguest',   array[1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0, 1, 1, 1]),
+      ('removed',   array[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
     ) as t(role, expected)
   loop
     if array_length(r.expected, 1) <> array_length(tbls, 1) then

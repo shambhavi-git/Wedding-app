@@ -88,7 +88,8 @@ returns text[] language sql immutable as $$
     'join_links', 'memberships', 'membership_groups', 'function_access', 'media',
     'media_reports', 'orders', 'audit_log', 'parse_jobs', 'wedding_features',
     'shagun_settings', 'shagun_goals', 'shagun_notes', 'removal_requests',
-    'chat_rooms', 'chat_members', 'chat_messages', 'blessings', 'couple_photos'
+    'chat_rooms', 'chat_members', 'chat_messages', 'blessings', 'couple_photos',
+    'story_chapters', 'story_photos'
   ]
 $$;
 
@@ -225,6 +226,14 @@ begin
     insert into public.couple_photos (wedding_id, id, storage_key, status) values
       (wid, tests.id('cp', w || '_live'), 'w/' || wid || '/c/' || tests.id('cp', w || '_live') || '.jpg', 'live'),
       (wid, tests.id('cp', w || '_pending'), 'w/' || wid || '/c/' || tests.id('cp', w || '_pending') || '.jpg', 'pending');
+    -- Our story: a chapter guests see, a hidden draft; photos live, pending, and live in the draft.
+    insert into public.story_chapters (wedding_id, id, sort, title, when_label, place, body, hidden, created_by) values
+      (wid, tests.id('ch', w || '_met'), 1, 'How we met', '2019', 'Delhi', 'A rainy evening.', false, tests.u(w || '_owner')),
+      (wid, tests.id('ch', w || '_draft'), 2, 'The proposal', null, null, null, true, tests.u(w || '_owner'));
+    insert into public.story_photos (wedding_id, id, chapter_id, storage_key, status) values
+      (wid, tests.id('sp', w || '_live'), tests.id('ch', w || '_met'), 'w/' || wid || '/c/' || tests.id('sp', w || '_live') || '.jpg', 'live'),
+      (wid, tests.id('sp', w || '_pending'), tests.id('ch', w || '_met'), 'w/' || wid || '/c/' || tests.id('sp', w || '_pending') || '.jpg', 'pending'),
+      (wid, tests.id('sp', w || '_draft'), tests.id('ch', w || '_draft'), 'w/' || wid || '/c/' || tests.id('sp', w || '_draft') || '.jpg', 'live');
   end loop;
 end;
 $$;

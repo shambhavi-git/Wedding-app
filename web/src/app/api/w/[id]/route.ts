@@ -73,6 +73,8 @@ export const GET = handle<{ id: string }>(async (_req, { id }) => {
     const couplePhotos = cp
       .filter((r) => cpUrls[r.storage_key])
       .map((r) => ({ id: r.id, url: cpUrls[r.storage_key], width: r.width, height: r.height, sort: r.sort }));
+    // Our story: published chapters (for the guest home tile).
+    const [sc] = await tx.query<{ n: number }>("select count(*)::int as n from public.story_chapters where wedding_id = $1 and not hidden", [id]);
     // Only the main owner reads blessings.
     const blessingsUnread =
       me.role === "owner"
@@ -80,7 +82,7 @@ export const GET = handle<{ id: string }>(async (_req, { id }) => {
         : 0;
     return {
       wedding, me, features, tools, functions, venues, menus, shagun: shagun ?? null, goals, shagunTotals,
-      couplePhotos, blessingsUnread, fetchedAt: new Date().toISOString(),
+      couplePhotos, storyChapters: sc?.n ?? 0, blessingsUnread, fetchedAt: new Date().toISOString(),
     };
   });
 });
