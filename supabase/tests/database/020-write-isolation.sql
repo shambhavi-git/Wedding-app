@@ -119,6 +119,14 @@ returns table (tbl text, op text, stmt text) language sql stable as $$
     ('couple_photos', 'update', format($q$update public.couple_photos set status = 'live', sort = 5 where wedding_id = %L$q$, tests.w(w))),
     ('couple_photos', 'delete', format($q$delete from public.couple_photos where wedding_id = %L$q$, tests.w(w))),
 
+    ('story_chapters', 'insert', format($q$insert into public.story_chapters (wedding_id, title, created_by) values (%L, 'x', auth.uid())$q$, tests.w(w))),
+    ('story_chapters', 'update', format($q$update public.story_chapters set hidden = false, title = 'forged' where wedding_id = %L$q$, tests.w(w))),
+    ('story_chapters', 'delete', format($q$delete from public.story_chapters where wedding_id = %L$q$, tests.w(w))),
+
+    ('story_photos', 'insert', format($q$insert into public.story_photos (wedding_id, id, chapter_id, storage_key, created_by) values (%L, %L, %L, %L, auth.uid())$q$, tests.w(w), tests.id('sp', w || '_new'), tests.id('ch', w || '_met'), 'w/' || tests.w(w) || '/c/' || tests.id('sp', w || '_new') || '.jpg')),
+    ('story_photos', 'update', format($q$update public.story_photos set status = 'live', sort = 5 where wedding_id = %L$q$, tests.w(w))),
+    ('story_photos', 'delete', format($q$delete from public.story_photos where wedding_id = %L$q$, tests.w(w))),
+
     ('features', 'insert', $q$insert into public.features (id, kind, name, description, sort) values ('free', 'section', 'x', 'x', 1)$q$),
     ('features', 'update', $q$update public.features set name = name$q$),
     ('features', 'delete', $q$delete from public.features$q$),

@@ -335,7 +335,7 @@ for (const [n, colors] of [["a", ["#5b0f1e", "#e3c07a"]], ["b", ["#1f3b4d", "#f4
   writeFileSync(`${out}/_story-${n}.jpg`, Buffer.from(b64, "base64"));
   storyFiles.push(`${out}/_story-${n}.jpg`);
 }
-await o.locator('input[type="file"][multiple]').setInputFiles(storyFiles);
+await o.locator('input[aria-label="Add photos of the two of you"]').setInputFiles(storyFiles);
 await o.waitForFunction(() => document.body.innerText.includes("3 of 12"), null, { timeout: 30000 });
 await o.waitForTimeout(1200);
 await shot(o, "61-owner-story", true);
@@ -514,6 +514,100 @@ await fresh.close();
 await o.goto(`${base}/w/${weddingId}/admin/touch`);
 await o.getByRole("button", { name: /Royal/ }).click();
 await o.waitForTimeout(800);
+
+// ------------------------------------------------------------------ our story 2.0 (chapters)
+step("owner: story chapters");
+const scrollThrough = async (p) => {
+  const h = await p.evaluate(() => Math.max(document.documentElement.scrollHeight, document.querySelector(".app-scroll")?.scrollHeight ?? 0));
+  for (let y = 0; y <= h; y += 280) {
+    await p.evaluate((yy) => { window.scrollTo(0, yy); document.querySelector(".app-scroll")?.scrollTo(0, yy); }, y);
+    await p.waitForTimeout(90);
+  }
+  await p.waitForTimeout(700);
+  await p.evaluate(() => { window.scrollTo(0, 0); document.querySelector(".app-scroll")?.scrollTo(0, 0); });
+  await p.waitForTimeout(500);
+};
+await o.goto(`${base}/w/${weddingId}/admin/story`);
+await o.getByRole("button", { name: "Use these four" }).click();
+await o.getByRole("button", { name: "Edit How we met" }).waitFor({ timeout: 10000 });
+await shot(o, "110-owner-story-starters", true);
+const sheet = o.getByRole("dialog");
+await o.getByRole("button", { name: "Edit How we met" }).click();
+await sheet.getByLabel("When").fill("Monsoon 2019");
+await sheet.getByLabel("Where").fill("Hauz Khas, Delhi");
+await sheet.getByLabel("Your words").fill("It was pouring, the metro was late, and she was holding the wrong umbrella. Mine. Six years later, she still has it.");
+await o.locator('input[aria-label="Add chapter photos"]').setInputFiles(storyFiles.slice(0, 2));
+await o.waitForFunction(() => document.body.innerText.includes("Photos (2)"), null, { timeout: 30000 });
+await sheet.getByRole("switch", { name: "Guests can read this" }).click();
+await shot(o, "111-owner-chapter-editor");
+await sheet.getByRole("button", { name: "Save chapter" }).click();
+await sheet.waitFor({ state: "detached", timeout: 10000 });
+await o.getByRole("button", { name: "Edit The proposal" }).click();
+await sheet.getByLabel("When").fill("New Year's Eve, 2023");
+await sheet.getByLabel("Where").fill("Udaipur");
+await sheet.getByLabel("Your words").fill("On a boat on Lake Pichola, with a ring hidden in a box of kaju katli.");
+await sheet.getByRole("tab", { name: "Video link" }).click();
+await sheet.getByLabel("Video link").fill("https://evil.example/video");
+await shot(o, "112-owner-chapter-bad-link");
+await sheet.getByLabel("Video link").fill("https://youtu.be/dQw4w9WgXcQ");
+await sheet.getByText("YouTube video found").waitFor();
+await sheet.getByRole("switch", { name: "Guests can read this" }).click();
+await shot(o, "113-owner-chapter-video");
+await sheet.getByRole("button", { name: "Save chapter" }).click();
+await sheet.waitFor({ state: "detached", timeout: 10000 });
+await o.getByRole("button", { name: "Edit Pre-wedding shoot" }).click();
+await sheet.getByLabel("Your words").fill("Three cities, two outfit changes and one very patient photographer.");
+await o.locator('input[aria-label="Add chapter photos"]').setInputFiles(storyFiles);
+await o.waitForFunction(() => document.body.innerText.includes("Photos (3)"), null, { timeout: 30000 });
+await sheet.getByRole("switch", { name: "Guests can read this" }).click();
+await sheet.getByRole("button", { name: "Save chapter" }).click();
+await sheet.waitFor({ state: "detached", timeout: 10000 });
+await o.getByRole("button", { name: "Move up" }).nth(2).click();
+await o.waitForTimeout(1200);
+await shot(o, "114-owner-story-chapters", true);
+
+step("guest: our story");
+const storyCtx = await browser.newContext({ ...devices["iPhone 13"] });
+const sg = await storyCtx.newPage();
+watch(sg, "story-guest");
+await sg.goto(`${base}/j/${token}`);
+await sg.getByPlaceholder("Your name").fill("Kavya");
+await sg.getByRole("button", { name: "Enter the celebration" }).click();
+await sg.waitForTimeout(2500);
+await sg.goto(`${base}/w/${weddingId}`);
+await sg.waitForTimeout(4000);
+await shot(sg, "115a-guest-home-story-tile", true);
+await sg.getByRole("link", { name: /Our story/ }).first().click();
+await sg.waitForURL(/\/story$/);
+await sg.waitForTimeout(1500);
+await shot(sg, "115-guest-story-cover");
+await scrollThrough(sg);
+await shot(sg, "116-guest-story-full", true);
+await sg.getByRole("article", { name: "The proposal" }).scrollIntoViewIfNeeded();
+await sg.waitForTimeout(900);
+await shot(sg, "117-guest-story-chapter");
+await sg.getByRole("button", { name: "Open photo" }).first().click();
+await sg.waitForTimeout(900);
+await shot(sg, "118-guest-story-photo");
+await sg.getByRole("button", { name: "Close" }).first().click();
+
+step("our story in Blossom");
+await o.goto(`${base}/w/${weddingId}/admin/touch`);
+await o.getByRole("button", { name: /Blossom/ }).click();
+await o.waitForTimeout(1200);
+await sg.goto(`${base}/w/${weddingId}/story`);
+await sg.waitForTimeout(1500);
+await shot(sg, "119-blossom-story-cover");
+await scrollThrough(sg);
+await shot(sg, "120-blossom-story-full", true);
+await o.goto(`${base}/w/${weddingId}/story`);
+await o.waitForTimeout(1500);
+await scrollThrough(o);
+await shot(o, "121-owner-story-preview", true);
+await o.goto(`${base}/w/${weddingId}/admin/touch`);
+await o.getByRole("button", { name: /Royal/ }).click();
+await o.waitForTimeout(800);
+await storyCtx.close();
 
 // ------------------------------------------------------------------ laptop
 step("laptop");

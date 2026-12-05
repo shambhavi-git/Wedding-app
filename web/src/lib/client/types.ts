@@ -96,6 +96,8 @@ export type Bundle = {
   shagunTotals: { goal_id: string | null; total_paise: number; givers: number }[];
   /** Our story: the couple's photos, in order (Utsav and Shahi). */
   couplePhotos: { id: string; url: string; width: number | null; height: number | null; sort: number }[];
+  /** Our story: how many chapters guests can read. */
+  storyChapters?: number;
   /** Unread blessings (main owner only). */
   blessingsUnread: number;
   fetchedAt: string;
