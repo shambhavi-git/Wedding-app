@@ -16,9 +16,16 @@ What's left before launch, and who it's waiting on. Newest decisions at the top 
 | 2 | **Brevo account (free) - SMTP key** | Sign-in codes currently reach only you. Anyone else signing up as a buyer, or confirming an email to become an admin, gets no code. Free plan: 300 emails a day. | Create the account at brevo.com, add a sender email, copy the SMTP key, send it to Claude. |
 | 3 | **Mobile number sign-in (decision)** | You prefer phone OTP over email. Indian SMS needs a paid SMS sender (about ₹0.20 per code) and DLT registration with TRAI (needs a registered business, takes days). No free option exists. | Decide: keep email codes for now, or go ahead with an SMS sender once the business is registered. |
 | 4 | **Razorpay keys** | Real payments. Until then checkout is a clearly marked test payment. | When the application is approved: Key ID, Key Secret, Webhook Secret. Test payments switch off automatically. |
-| 5 | **Cloudflare account (free)** | Photos: Supabase's free plan holds 1 GB (about 1,000 photos across all weddings). Cloudflare R2's free tier holds 10 GB, with no charge for viewing or downloading. | Create a free Cloudflare account; Claude moves photo storage over. |
+| 5 | ~~Cloudflare account (free)~~ parked, see below | Photos: Supabase's free plan holds 1 GB (about 1,000 photos across all weddings). Cloudflare R2's free tier holds 10 GB, with no charge for viewing or downloading. | Create a free Cloudflare account; Claude moves photo storage over. |
 | 6 | **Domain** | A proper address instead of wedding-app-plum-eight.vercel.app. | Buy the domain; Claude connects it. |
 | 7 | **Name check** | "Jharokha" is a working name pending a trademark check. | Check before marketing. |
+
+## Parked (decided 2026-12-15)
+
+| What | Why parked | When to pick it up |
+|------|------------|--------------------|
+| **Cloudflare R2 photo storage** | Supabase's free 1 GB holds about 1,000 photos, enough until there are real clients. R2 also needs a card on file. | When the founder console's Photos total nears ~700 photos (or ~800 MB). Needs: Cloudflare Account ID, R2 Access Key ID, Secret, bucket name (steps in the chat history / ask Claude). |
+| **UPI pack payments** | Fully built and tested but switched off; turning it on also switches off the free test sign-in and pack switcher. | After Brevo login codes work. Say "turn UPI on": Claude sets `PLATFORM_UPI_ID` on Vercel and grants founder access. |
 
 ## Claude is building
 
