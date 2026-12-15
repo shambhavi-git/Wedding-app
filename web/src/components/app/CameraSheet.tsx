@@ -6,7 +6,7 @@ import { tr } from "@/lib/client/i18n";
 import { enqueue, enqueueProcessed, useUploadQueue } from "@/lib/client/uploads";
 import { captureFrame, type PreviewCrop } from "@/lib/client/image";
 import { cameraFunction, functionForTime } from "@/lib/client/timing";
-import { type Cam, type Facing, listCameras, rememberCamera, rememberedCamera } from "@/lib/client/cameras";
+import { type Cam, type Facing, type Wanted, listCameras, rememberCamera, rememberedCamera } from "@/lib/client/cameras";
 import { isAdmin, sectionLive } from "@/lib/client/types";
 import { useToast } from "@/components/ui/kit";
 import { ArchFrame, CornerFlourish } from "@/components/motifs/Ornaments";
@@ -39,7 +39,7 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
   const thumbRef = useRef<HTMLButtonElement>(null);
   const flyRef = useRef<HTMLDivElement>(null);
   const nativeRef = useRef<HTMLInputElement>(null);
-  const [want, setWant] = useState<{ id: string | null; facing: Facing }>(rememberedCamera);
+  const [want, setWant] = useState<Wanted>(rememberedCamera);
   const [cams, setCams] = useState<Cam[]>([]);
   const [active, setActive] = useState<{ id: string | null; facing: Facing | null }>({ id: null, facing: null });
   const [status, setStatus] = useState<"starting" | "live" | "denied" | "busy" | "nocamera" | "unavailable">("starting");
@@ -53,6 +53,7 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
   const [shotNo, setShotNo] = useState(0);
   const [shots, setShots] = useState<string[]>([]);
   const [sent, setSent] = useState(0);
+  const [inflight, setInflight] = useState(0); // taken, still being saved to the phone
   const [fnId, setFnId] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
   const auto = useMemo(() => functionForTime(b.functions, new Date()), [b.functions, open]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -94,8 +95,19 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
       } catch (e) {
         const n = (e as Error).name;
         if (!want.id || n === "NotAllowedError" || n === "SecurityError") throw e;
-        // The remembered camera is gone (phones can renumber them): use that side.
+        // The remembered camera's id changed (some phones renumber them): open
+        // that side, then find the camera again by its name.
         stream = await get({ facingMode: { ideal: want.facing } });
+        const again = want.label ? (await listCameras()).find((c) => c.label === want.label) : undefined;
+        if (again && again.id !== stream.getVideoTracks()[0]?.getSettings().deviceId && !stale()) {
+          // Phones allow one camera at a time: release this one, open the right one.
+          stream.getTracks().forEach((t) => t.stop());
+          try {
+            stream = await get({ deviceId: { exact: again.id } });
+          } catch {
+            stream = await get({ facingMode: { ideal: want.facing } });
+          }
+        }
       }
     } catch (e) {
       if (stale()) return;
@@ -161,8 +173,8 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
 
   function choose(c: Cam) {
     const f = c.facing ?? active.facing ?? want.facing;
-    rememberCamera(c.id, f);
-    if (c.id !== active.id || status !== "live") setWant({ id: c.id, facing: f });
+    rememberCamera(c.id, f, c.label);
+    if (c.id !== active.id || status !== "live") setWant({ id: c.id, label: c.label, facing: f });
   }
 
   /** The switch button: front <-> back where the phone says which is which, else the next camera. */
@@ -171,7 +183,7 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
     if (cams.length < 2 || !cur) {
       const f: Facing = (active.facing ?? want.facing) === "user" ? "environment" : "user";
       rememberCamera(null, f);
-      return setWant({ id: null, facing: f });
+      return setWant({ id: null, label: null, facing: f });
     }
     const other = cur.facing ? cams.filter((c) => c.facing && c.facing !== cur.facing) : [];
     if (other.length) return choose(other.find((c) => c.kind === "main" || c.kind === "front") ?? other[0]);
@@ -224,6 +236,7 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
     const crop = previewCrop(v);
     const { preview, photo } = captureFrame(v, mirror, crop ?? undefined);
     if (crop) flyToCorner(preview, crop);
+    setInflight((n) => n + 1);
     try {
       const p = await photo;
       setShots((s) => {
@@ -234,6 +247,8 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
     } catch {
       setSent((n) => Math.max(0, n - 1));
       toast(tr("That photo couldn't be saved - please take it again."), "error");
+    } finally {
+      setInflight((n) => Math.max(0, n - 1));
     }
   }
 
@@ -388,7 +403,7 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
         ) : null}
         {sent > 0 && (
           <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-4 py-1.5 text-sm backdrop-blur" aria-live="polite">
-            {tr("{n} sent to {name}", { n: sent, name: chosen ? tr(chosen.name) : "" })} · {q.waiting ? (online ? tr("{n} uploading", { n: q.waiting }) : tr("{n} waiting for signal", { n: q.waiting })) : tr("all uploaded")}
+            {tr("{n} sent to {name}", { n: sent, name: chosen ? tr(chosen.name) : "" })} · {q.waiting + inflight ? (online ? tr("{n} uploading", { n: q.waiting + inflight }) : tr("{n} waiting for signal", { n: q.waiting + inflight })) : tr("all uploaded")}
           </div>
         )}
         {status === "live" && lenses.length > 1 && (
@@ -421,7 +436,7 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
         </button>
         <button
           onClick={() => void shoot()}
-          aria-disabled={status !== "live" || !gallery}
+          aria-disabled={!gallery}
           aria-label="Take photo"
           className="tap grid h-20 w-20 place-items-center rounded-full ring-4 ring-gold-light [--tap-scale:0.9] aria-disabled:opacity-40"
         >

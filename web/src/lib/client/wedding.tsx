@@ -42,6 +42,8 @@ export function WeddingProvider({ id, children }: { id: string; children: ReactN
     const mine = ++latest.current;
     try {
       const b = await api<Bundle>(`/api/w/${id}`);
+      // An empty or odd reply (a dropped connection) is not a wedding: treat it like no signal.
+      if (!b?.wedding) throw new ApiError("server_error", 500);
       if (mine !== latest.current) return;
       setBundle(b);
       setError(null);
@@ -87,7 +89,7 @@ export function WeddingProvider({ id, children }: { id: string; children: ReactN
     };
   }, [id, refresh]);
 
-  useApplyLook(bundle?.wedding.theme);
+  useApplyLook(bundle?.wedding?.theme);
   const value = useMemo(() => ({ bundle, error, loading, offline, refresh }), [bundle, error, loading, offline, refresh]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -11,6 +11,8 @@
 export type Facing = "environment" | "user";
 export type Cam = {
   id: string;
+  /** The phone's name for it (kept to find the camera again if its id changes). */
+  label: string;
   /** Which way it looks, when the phone says. */
   facing: Facing | null;
   /** What the lens chip says: 0.5x, 1x, Zoom, Lens n (extra back lens), Selfie (n), Camera n (unknown side). */
@@ -20,18 +22,20 @@ export type Cam = {
 
 const KEY = "jh:camera";
 
-export function rememberedCamera(): { id: string | null; facing: Facing } {
+export type Wanted = { id: string | null; label: string | null; facing: Facing };
+
+export function rememberedCamera(): Wanted {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as { id?: string; facing?: Facing } | null;
-    return { id: v?.id || null, facing: v?.facing === "user" ? "user" : "environment" };
+    const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as { id?: string; label?: string; facing?: Facing } | null;
+    return { id: v?.id || null, label: v?.label || null, facing: v?.facing === "user" ? "user" : "environment" };
   } catch {
-    return { id: null, facing: "environment" };
+    return { id: null, label: null, facing: "environment" };
   }
 }
 
-export function rememberCamera(id: string | null, facing: Facing) {
+export function rememberCamera(id: string | null, facing: Facing, label: string | null = null) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ id, facing }));
+    localStorage.setItem(KEY, JSON.stringify({ id, label, facing }));
   } catch {}
 }
 
@@ -71,7 +75,7 @@ export async function listCameras(): Promise<Cam[]> {
     const facing = facingOf(l);
     const ultra = /ultra ?wide|ultrawide|0\.5/.test(l);
     const tele = /tele|zoom/.test(l);
-    return { id: d.deviceId, facing, kind: "other" as Cam["kind"], n: 0, rank: ultra ? 0 : tele ? 2 : 1, ultra, tele };
+    return { id: d.deviceId, label: d.label, facing, kind: "other" as Cam["kind"], n: 0, rank: ultra ? 0 : tele ? 2 : 1, ultra, tele };
   });
   const side = (f: Facing | null) => (f === "environment" ? 0 : f === "user" ? 1 : 2);
   // Stable sort: the phone's own order breaks ties (its first back camera is
@@ -99,5 +103,5 @@ export async function listCameras(): Promise<Cam[]> {
     c.kind = "other";
     c.n = i + 1;
   });
-  return cams.map(({ id, facing, kind, n }) => ({ id, facing, kind, n }));
+  return cams.map(({ id, label, facing, kind, n }) => ({ id, label, facing, kind, n }));
 }
