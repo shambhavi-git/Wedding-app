@@ -13,6 +13,8 @@ const SPOTS = [
   { x: 8, d: 0 }, { x: 22, d: 1.6 }, { x: 37, d: 0.7 }, { x: 52, d: 2.3 }, { x: 66, d: 1.1 }, { x: 80, d: 2.8 }, { x: 92, d: 0.4 },
 ];
 
+const NOTE_SPOTS = [{ x: 72, d: 0 }, { x: 80, d: 1.6 }, { x: 88, d: 0.7 }, { x: 94, d: 2.3 }];
+
 export function FunctionArt({ look, className = "" }: { look: FnLook; className?: string }) {
   return (
     <div className={`fn-art pointer-events-none absolute inset-0 overflow-hidden ${className}`} aria-hidden="true" style={{ "--fn-glow": look.glow } as CSSProperties}>
@@ -51,8 +53,9 @@ function Art({ motif }: { motif: Motif }) {
     case "notes":
       return (
         <>
-          {SPOTS.map((p, i) => (
-            <span key={i} className="fn-rise absolute bottom-0 font-display text-2xl text-[var(--fn-glow)]" style={{ left: `${p.x}%`, animationDelay: `${p.d}s` }}>
+          {/* Only in the right third and see-through, so the notes never float over the words. */}
+          {NOTE_SPOTS.map((p, i) => (
+            <span key={i} className="fn-rise absolute bottom-0 font-display text-2xl text-[var(--fn-glow)] opacity-50" style={{ left: `${p.x}%`, animationDelay: `${p.d}s` }}>
               {i % 2 ? "♪" : "♫"}
             </span>
           ))}

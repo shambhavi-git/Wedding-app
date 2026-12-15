@@ -12,6 +12,7 @@ import { UploadStatus } from "@/components/app/UploadStatus";
 import { OfflineBanner } from "@/components/ui/kit";
 import { TestPanel } from "@/components/app/TestPanel";
 import { IconCalendar, IconCamera, IconGallery, IconGift, IconHome, IconUsers } from "@/components/motifs/Icons";
+import { greetingName } from "@/lib/client/names";
 
 /** Guest app chrome: welcome, tab bar, camera, upload status. */
 export default function GuestLayout({ children }: { children: ReactNode }) {
@@ -39,7 +40,6 @@ export default function GuestLayout({ children }: { children: ReactNode }) {
   }, [path]);
 
   const sal = getSalutation(b.wedding.id);
-  const first = b.me.display_name.split(" ")[0];
   const couple = `${b.wedding.couple_one ?? ""} & ${b.wedding.couple_two ?? ""}`;
   const tabs = [
     { href: base, label: t("Home"), icon: IconHome, show: true },
@@ -67,7 +67,7 @@ export default function GuestLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="relative min-h-dvh pb-[110px] sm:min-h-full">
-      {welcome && <WelcomeSplash name={[sal, first].filter(Boolean).join(" ")} couple={couple} onDone={done} />}
+      {welcome && <WelcomeSplash name={greetingName(b.me.display_name, sal)} couple={couple} onDone={done} />}
       <div className="pt-[max(env(safe-area-inset-top),0px)]">
         <OfflineBanner show={b.offline} />
       </div>

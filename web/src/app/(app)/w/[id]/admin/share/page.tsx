@@ -48,7 +48,7 @@ export default function Share() {
         ) : main ? (
           <>
             <ShareCard link={main} />
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2">
               <button className="btn btn-ghost" onClick={() => void downloadQrCard(b.wedding.couple_one ?? "", b.wedding.couple_two ?? "", `${origin}/j/${main.token}`)}><IconDownload className="h-4 w-4" /> Table card with QR</button>
               {manage && <button className="btn btn-ghost" onClick={() => setWindowFor(main)}><IconCalendar className="h-4 w-4" /> When it works</button>}
             </div>

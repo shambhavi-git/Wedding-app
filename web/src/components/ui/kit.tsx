@@ -10,6 +10,7 @@ import { LotusDivider } from "@/components/motifs/Ornaments";
 import { IconCheck, IconChevronLeft, IconInfo, IconX } from "@/components/motifs/Icons";
 import { countdown } from "@/lib/client/format";
 import { tr } from "@/lib/client/i18n";
+import { useBackClose } from "@/lib/client/backClose";
 
 /* ---------------------------------------------------------------- spinner */
 
@@ -82,6 +83,7 @@ export function Sheet({
   dark?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  useBackClose(open, onClose);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -291,11 +293,14 @@ export function Monogram({ a, b, src, className = "h-28 w-28", light = false }: 
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt={`${a ?? ""} & ${b ?? ""}`} className="relative h-[52%] w-[52%] object-contain" draggable={false} />
       ) : (
-      <p className="script foil relative text-[clamp(1.6rem,6vw,2.6rem)]">
-        {i1}
-        <span className="mx-0.5 text-[0.7em]">&amp;</span>
-        {i2}
-      </p>
+      // The letters scale with the monogram itself (container width), not the screen, so they stay inside the ring at any size.
+      <div className="absolute inset-0 grid place-items-center [container-type:inline-size]">
+        <p className="script foil relative whitespace-nowrap text-[24cqw] leading-none">
+          {i1}
+          <span className="mx-[0.5cqw] text-[0.7em]">&amp;</span>
+          {i2}
+        </p>
+      </div>
       )}
     </div>
   );

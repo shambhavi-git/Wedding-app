@@ -17,6 +17,13 @@ export function inviteMessage(couple: string, url: string, fn?: string | null) {
   return `Namaste!\n\nWith great joy, we invite you to ${fn ? `the ${fn} of` : "the wedding celebrations of"} ${couple}.\n\nOpen this link for the itinerary, menu cards, venue maps and the live photo gallery - just type your name to enter:\n${url}`;
 }
 
+/** "host/j/ab12cd…ef34ab": the long token is cut in the middle so the link fits the card. The full link is still what is copied and shared. */
+export function shortLink(url: string) {
+  const bare = url.replace(/^https?:\/\//, "");
+  const m = bare.match(/^(.*\/j\/)([^/?#]+)$/);
+  return m && m[2].length > 16 ? `${m[1]}${m[2].slice(0, 6)}…${m[2].slice(-6)}` : bare;
+}
+
 /** The wedding link with QR, copy, WhatsApp and the phone's share sheet. */
 export function ShareCard({ link, compact = false }: { link: JoinLink; compact?: boolean }) {
   const b = useBundle();
@@ -29,9 +36,9 @@ export function ShareCard({ link, compact = false }: { link: JoinLink; compact?:
     <div className="card-dark p-5">
       <div className={`flex ${compact ? "items-center" : "flex-col items-center text-center"} gap-4`}>
         <div className="rounded-2xl bg-surface p-2 ring-2 ring-gold-light/50">{url && <QR value={url} size={compact ? 96 : 200} />}</div>
-        <div className="min-w-0 flex-1">
+        <div className="w-full min-w-0 flex-1">
           <p className="font-royal text-[10px] tracking-[0.3em] text-gold-light">{link.function_name ? `${link.function_name.toUpperCase()} ONLY` : "YOUR WEDDING LINK"}</p>
-          <p className="mt-1 truncate font-display text-lg text-primary-ink">{url.replace(/^https?:\/\//, "")}</p>
+          <p className="mt-1 w-full truncate font-display text-lg text-primary-ink" title={url} aria-label={url}>{shortLink(url)}</p>
           <p className="text-sm text-primary-ink/70">{link.joined} joined with this link</p>
         </div>
       </div>

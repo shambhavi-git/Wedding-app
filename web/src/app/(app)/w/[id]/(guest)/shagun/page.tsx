@@ -11,6 +11,7 @@ import { Petals } from "@/components/motifs/Petals";
 import { CornerFlourish, LotusDivider } from "@/components/motifs/Ornaments";
 import { Mandala } from "@/components/motifs/Mandala";
 import { GOAL_ICONS, IconCheck, IconChevronRight, IconCopy, IconGift } from "@/components/motifs/Icons";
+import { firstName, splitTitle } from "@/lib/client/names";
 
 const QUICK = [50100, 110000, 210000, 510000, 1100000];
 type Note = { id: string; goal_id: string | null; goal_title: string | null; amount_paise: number | null; message: string | null; created_at: string; mine: boolean };
@@ -71,7 +72,7 @@ export default function Shagun() {
 
   const s = b.shagun;
   const couple = `${b.wedding.couple_one} & ${b.wedding.couple_two}`;
-  const giver = [getSalutation(b.wedding.id), b.me.display_name].filter(Boolean).join(" ");
+  const giver = [splitTitle(b.me.display_name).title ? "" : getSalutation(b.wedding.id), b.me.display_name].filter(Boolean).join(" ");
   const goal = target && target !== "blessing" ? target : null;
   const paise = custom ? Math.round(Number(custom) * 100) : amount;
   const totalFor = (id: string | null) => b.shagunTotals.find((t) => t.goal_id === id);
@@ -119,7 +120,7 @@ export default function Shagun() {
       navigator.vibrate?.([10, 40, 18]);
     }
     if (!ok) await api(`/api/w/${b.wedding.id}/shagun/notes/${pending.id}`, { method: "DELETE" }).catch(() => {});
-    toast(ok ? tt("Thank you, {name}. {couple} will see your blessing.", { name: b.me.display_name.split(" ")[0], couple }) : tt("No problem - nothing was recorded."));
+    toast(ok ? tt("Thank you, {name}. {couple} will see your blessing.", { name: firstName(b.me.display_name), couple }) : tt("No problem - nothing was recorded."));
     setPending(null);
     setAskDone(false);
     setFallback(false);
@@ -163,8 +164,8 @@ export default function Shagun() {
                   <div className="flex items-start gap-4">
                     <span className="grid h-14 w-14 flex-none place-items-center rounded-2xl bg-primary text-gold-light ring-2 ring-gold-light/40"><Icon className="h-7 w-7" /></span>
                     <div className="min-w-0 flex-1">
-                      <h3 className="font-display text-[24px] font-semibold leading-tight text-primary">{g.title}</h3>
-                      {g.description && <p className="mt-0.5 text-[15px] text-ink-soft">{g.description}</p>}
+                      <h3 className="font-display text-[24px] font-semibold leading-tight text-primary">{tt(g.title)}</h3>
+                      {g.description && <p className="mt-0.5 text-[15px] text-ink-soft">{tt(g.description)}</p>}
                     </div>
                   </div>
                   {(g.target_paise || (s.show_progress && t)) && (
@@ -202,7 +203,7 @@ export default function Shagun() {
                 <IconCheck className="h-5 w-5 flex-none text-success" />
                 <span className="min-w-0 flex-1">
                   <span className="font-semibold text-primary">{n.amount_paise ? rupees(n.amount_paise) : tt("Blessing")}</span>
-                  <span className="text-ink-soft"> · {n.goal_title ?? tt("for the couple")}</span>
+                  <span className="text-ink-soft"> · {n.goal_title ? tt(n.goal_title) : tt("for the couple")}</span>
                   {n.message && <span className="block truncate italic text-ink-soft">“{n.message}”</span>}
                 </span>
               </div>
@@ -217,13 +218,14 @@ export default function Shagun() {
       </p>
 
       {/* ------------------------------------------------ amount sheet */}
-      <Sheet open={target !== null} onClose={() => setTarget(null)} title={goal ? goal.title : tt("For {couple}", { couple })}>
-        <div className="mb-4 flex items-baseline justify-center gap-1 rounded-3xl bg-surface py-5 ring-1 ring-line">
+      <Sheet open={target !== null} onClose={() => setTarget(null)} title={goal ? tt(goal.title) : tt("For {couple}", { couple })}>
+        <div className="mb-4 flex items-baseline justify-center gap-0.5 rounded-3xl bg-surface py-5 ring-1 ring-line">
           <span className="font-display text-3xl text-ink-soft">₹</span>
           <input
             aria-label={tt("Amount in rupees")}
             inputMode="numeric"
-            className="w-44 bg-transparent text-center font-display text-5xl font-semibold text-primary outline-none"
+            className="bg-transparent text-left font-display text-5xl font-semibold text-primary outline-none"
+            style={{ width: `${Math.max(3, (custom || (amount ? String(amount / 100) : "")).length + 1)}ch` }}
             value={custom || (amount ? String(amount / 100) : "")}
             onChange={(e) => {
               setCustom(e.target.value.replace(/[^\d]/g, "").slice(0, 7));

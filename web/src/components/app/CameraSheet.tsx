@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBundle } from "@/lib/client/wedding";
 import { tr } from "@/lib/client/i18n";
+import { useBackClose } from "@/lib/client/backClose";
 import { enqueue, enqueueProcessed, useUploadQueue } from "@/lib/client/uploads";
 import { processFrame } from "@/lib/client/image";
 import { functionForTime } from "@/lib/client/timing";
@@ -25,6 +26,7 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
   const b = useBundle();
   const toast = useToast();
   const q = useUploadQueue(b.wedding.id);
+  useBackClose(open, onClose);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const pickRef = useRef<HTMLInputElement>(null);

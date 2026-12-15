@@ -7,6 +7,7 @@ import { packById } from "@/lib/packs";
 import { Empty, FullScreenLoader, Monogram, SectionTitle } from "@/components/ui/kit";
 import { MarigoldToran } from "@/components/motifs/Ornaments";
 import { IconChevronRight, IconCrown, IconPlus } from "@/components/motifs/Icons";
+import { greetingName } from "@/lib/client/names";
 
 type Me = { user: { profile: { full_name: string } | null } | null; weddings: { id: string; couple_one: string | null; couple_two: string | null; status: string; pack_id: string | null; starts_on: string | null; city: string | null; role: string }[] };
 
@@ -16,9 +17,11 @@ export default function MyWeddings() {
   if (loading) return <FullScreenLoader />;
   const ws = data?.weddings ?? [];
   return (
-    <main className="page relative min-h-dvh px-4 pb-10 pt-14 sm:min-h-full">
-      <MarigoldToran className="pointer-events-none absolute inset-x-0 top-0 aspect-[13/2] w-full" />
-      <SectionTitle kicker={data?.user?.profile?.full_name ? `Namaste, ${data.user.profile.full_name.split(" ")[0]}` : "Namaste"} title="Your weddings" />
+    <main className="page relative min-h-dvh pb-10 sm:min-h-full">
+      {/* In the page flow (not laid over it), so the greeting always starts below the garland. */}
+      <MarigoldToran className="pointer-events-none block aspect-[13/2] w-full" />
+      <div className="px-4">
+      <SectionTitle kicker={data?.user?.profile?.full_name ? `Namaste, ${greetingName(data.user.profile.full_name)}` : "Namaste"} title="Your weddings" />
       <div className="mt-6 space-y-3">
         {!ws.length ? (
           <Empty icon={<IconCrown className="h-8 w-8" />} title="No weddings yet" action={<Link href="/start" className="btn btn-primary">Begin a wedding</Link>} />
@@ -39,6 +42,7 @@ export default function MyWeddings() {
           })
         )}
         <Link href="/start" className="card flex items-center justify-center gap-2 p-4 text-primary"><IconPlus className="h-5 w-5" /> Begin another wedding</Link>
+      </div>
       </div>
     </main>
   );

@@ -163,7 +163,11 @@ body {
     repeating-linear-gradient(90deg, rgba(180, 143, 87, 0.06) 0 2px, transparent 2px 22px);
 }
 .join-veil { background: radial-gradient(90% 60% at 50% 32%, rgba(42, 6, 16, 0.78), rgba(42, 6, 16, 0.35) 70%, transparent); }
-[data-theme="blossom"] .join-veil { background: radial-gradient(90% 60% at 50% 32%, rgba(93, 70, 89, 0.7), rgba(93, 70, 89, 0.3) 70%, transparent); }
+[data-theme="blossom"] .join-veil { background: radial-gradient(105% 66% at 50% 34%, rgba(66, 44, 62, 0.9), rgba(66, 44, 62, 0.66) 62%, rgba(66, 44, 62, 0.15) 100%); }
+/* Gold names and the host link stay readable on the light Blossom doors. */
+.join-host-link { color: rgb(255 246 244 / 0.7); }
+[data-theme="blossom"] .join-host-link { color: var(--ink); font-weight: 600; text-decoration-thickness: 1.5px; }
+[data-theme="blossom"] .join-names { filter: drop-shadow(0 1px 1.5px rgb(40 20 36 / 0.55)); }
 
 /* Blossom: corner sprays sway like a breeze; a bloom opens on arrival. */
 @keyframes sway { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(2.2deg); } }

@@ -179,7 +179,7 @@ export default function Touch() {
             </div>
             <div className="text-center">
               <div className="rounded-3xl bg-bg-deep p-2"><Monogram a={w.couple_one} b={w.couple_two} src={preview?.url ?? w.monogram_url} className="h-24 w-24" light /></div>
-              <p className="mt-1 text-xs text-ink-soft">On maroon</p>
+              <p className="mt-1 text-xs text-ink-soft">{lookOf(w.theme) === "blossom" ? "On mauve" : "On maroon"}</p>
             </div>
           </div>
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void prepare(f); e.target.value = ""; }} />

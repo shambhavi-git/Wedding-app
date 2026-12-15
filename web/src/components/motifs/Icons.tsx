@@ -77,3 +77,6 @@ export const IconPalette = I(<><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.6-1 1
 export const IconToggle = I(<><rect x="3" y="7" width="18" height="10" rx="5" /><circle cx="16" cy="12" r="3" /></>);
 
 export const GOAL_ICONS = { gift: IconGift, travel: IconTravel, home: IconHome, car: IconCar, ring: IconRing, heart: IconHeart, study: IconStudy, pet: IconPet, other: IconSparkle } as const;
+
+/** A bed, for guest rooms. */
+export const IconBed = I(<><path d="M3.5 19V6M3.5 15h17v4M20.5 15v-3.2A2.3 2.3 0 0 0 18.2 9.5H11V15" /><circle cx="7.3" cy="11.6" r="1.8" /></>);

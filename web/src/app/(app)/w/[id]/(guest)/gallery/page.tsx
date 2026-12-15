@@ -24,7 +24,7 @@ function Gallery() {
   const initial = params.get("f");
   const [fn, setFn] = useState<string | null>(initial && b.functions.some((f) => f.id === initial) ? initial : null);
   const [mine, setMine] = useState(false);
-  const { items, loading, error, more, hasMore, remove, patch } = usePhotos(fn, { mine });
+  const { items, loading, error, stale, more, hasMore, remove, patch } = usePhotos(fn, { mine });
   const [open, setOpen] = useState<number | null>(null);
   const { t } = useT();
   const current = b.functions.find((f) => f.id === fn);
@@ -56,6 +56,9 @@ function Gallery() {
           <p className="text-sm text-ink-soft">{items.length}{hasMore ? "+" : ""} {t("photos")}</p>
           <DownloadAll functionId={current.id} functionName={current.name} />
         </div>
+      )}
+      {stale && (
+        <p role="status" className="mx-4 mb-2 rounded-2xl bg-gold-pale/60 px-4 py-2.5 text-sm text-ink ring-1 ring-line">{t("No signal - showing the photos from when you were last online.")}</p>
       )}
       <div className="px-1 pt-1">
         {loading ? (
