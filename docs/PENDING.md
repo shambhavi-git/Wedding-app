@@ -4,6 +4,13 @@ What's left before launch, and who it's waiting on. Newest decisions at the top 
 
 ## Waiting on Shambhavi
 
+**Needs you first (blocking):**
+
+| # | What | Why | How |
+|---|------|-----|-----|
+| A | **Vercel deployments are failing instantly** | Since the latest push (story chapters, couple games, fixes) Vercel refuses to start the build: the status turns "failed" within 20 seconds, which is an account or project problem, not our code (our own checks, including a Vercel-style build, pass). The live site still serves the previous version. My Vercel token has also expired ("must re-authenticate"). | Open vercel.com, project *wedding-app*, Deployments: open the failed one (top) and read the red message (it is usually a banner such as a usage limit, a blocked deployment or a disconnected GitHub link), then tell me what it says. Also create a new token at vercel.com/account/tokens (scope: full account, expiry: never) and send it, so I can watch deployments and read build logs. |
+| B | **Brevo blocks Supabase's emails** | Brevo accepted the SMTP login (`c6aa7f001@smtp-brevo.com`) but replied "Unauthorized IP address". | In Brevo go to *Security -> Authorized IPs* and switch off blocking of unknown IP addresses. Then tell me, and I connect it and switch login emails to a 6-digit code. |
+
 | # | What | Why it matters | How |
 |---|------|----------------|-----|
 | 1 | **Founder access** | Opens the founder console (`/founder`): all weddings, takings, photo removal requests, test resets. | Sign up on the site with your email, then from the `web` folder run `node scripts/make-founder.mjs <your email>` (or tell Claude to run it and approve). |
