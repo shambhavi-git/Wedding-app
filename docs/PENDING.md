@@ -4,12 +4,11 @@ What's left before launch, and who it's waiting on. Newest decisions at the top 
 
 ## Waiting on Shambhavi
 
-**Needs you first (blocking):**
+**Needs you first:**
 
 | # | What | Why | How |
 |---|------|-----|-----|
-| A | **Vercel deployments are failing instantly** | Since the latest push (story chapters, couple games, fixes) Vercel refuses to start the build: the status turns "failed" within 20 seconds, which is an account or project problem, not our code (our own checks, including a Vercel-style build, pass). The live site still serves the previous version. My Vercel token has also expired ("must re-authenticate"). | Open vercel.com, project *wedding-app*, Deployments: open the failed one (top) and read the red message (it is usually a banner such as a usage limit, a blocked deployment or a disconnected GitHub link), then tell me what it says. Also create a new token at vercel.com/account/tokens (scope: full account, expiry: never) and send it, so I can watch deployments and read build logs. |
-| B | **Brevo blocks Supabase's emails** | Brevo accepted the SMTP login (`c6aa7f001@smtp-brevo.com`) but replied "Unauthorized IP address". | In Brevo go to *Security -> Authorized IPs* and switch off blocking of unknown IP addresses. Then tell me, and I connect it and switch login emails to a 6-digit code. |
+| 1 | **Brevo blocks Supabase's emails** | Brevo accepted the SMTP login (`c6aa7f001@smtp-brevo.com`) but replied "Unauthorized IP address". | In Brevo go to *Security -> Authorized IPs* and switch off blocking of unknown IP addresses. Then tell me, and I connect it and switch login emails to a 6-digit code. |
 
 | # | What | Why it matters | How |
 |---|------|----------------|-----|
@@ -31,6 +30,9 @@ What's left before launch, and who it's waiting on. Newest decisions at the top 
 
 ## Done recently
 
+- Deployments were failing because the free Supabase project had paused after a week idle; resumed. A scheduled health check (`.github/workflows/keepalive.yml`, every 2 days, free) now keeps it awake. If Supabase ever pauses again: supabase.com/dashboard -> project -> Restore.
+- Camera no longer freezes the phone (photos processed in a background worker); every lens selectable; Back closes sheets/camera/photo viewer.
+- Website: Royal/Blossom first-visit popup, animated app tour, mobile header fixed. Our Story chapters (text, photos, video links), couple quiz & games (Shahi), QA bug fixes (14 items), cockpit conveniences.
 - Hindi guest app: English / हिंदी switch on the guest home, join page and "You" page; Hindi dates, function names, meals; CI fails if a guest phrase has no Hindi.
 - Speed: screens preload, visited screens stay ready, tap progress bar, quicker animations, no tap delay (2-7x faster taps on a mid-range phone).
 - Laptop "open on your phone" QR now signs the phone in (one-time code, 3 minutes).

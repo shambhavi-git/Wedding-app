@@ -1,0 +1,20 @@
+# Keeps the free Supabase project awake (it pauses after ~7 days without
+# database activity) and tells us if the live app can't reach its database.
+name: Keep alive
+on:
+  schedule:
+    - cron: "17 3 */2 * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the health check
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 https://wedding-app-plum-eight.vercel.app/api/health)
+            echo "attempt $i: $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 20
+          done
+          exit 1
