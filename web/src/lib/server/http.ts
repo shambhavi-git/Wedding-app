@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { AuthError, getSession, type Session } from "./auth";
-import { ServiceUnavailable } from "./db";
+import { ServiceUnavailable, asService } from "./db";
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -20,6 +20,7 @@ export function handle<P = Record<string, string>>(fn: (req: Request, params: P)
   return async (req: Request, ctx: Ctx<P>) => {
     try {
       const params = (await ctx?.params) ?? ({} as P);
+      await refuseIfUnpaid(req);
       const out = await fn(req, params);
       if (out instanceof Response) return out;
       return Response.json(out ?? { ok: true }, { headers: { "cache-control": "no-store" } });
@@ -27,6 +28,22 @@ export function handle<P = Record<string, string>>(fn: (req: Request, params: P)
       return errorResponse(e);
     }
   };
+}
+
+/** Parts of a wedding that still work before payment: the couple's own details, and paying. */
+const OPEN_BEFORE_PAYMENT = new Set(["", "checkout", "orders", "test-pack", "me"]);
+
+/**
+ * A wedding that has not been paid for can be looked around but not set up or used:
+ * every change under /api/w/<id>/... is refused with 402 until a pack is active.
+ * One check here covers every route, so no page can forget it.
+ */
+async function refuseIfUnpaid(req: Request) {
+  if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") return;
+  const m = new URL(req.url).pathname.match(/^\/api\/w\/([0-9a-f-]{36})(?:\/([^/]+))?/i);
+  if (!m || OPEN_BEFORE_PAYMENT.has(m[2] ?? "")) return;
+  const rows = await asService((tx) => tx.query<{ status: string }>("select status from public.weddings where id = $1", [m[1]]));
+  if (rows[0]?.status === "draft") throw new HttpError(402, "pay_to_unlock");
 }
 
 export function errorResponse(e: unknown) {

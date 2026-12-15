@@ -81,7 +81,28 @@ check("join preview shows the couple", r.json.preview?.couple_one === "Asha" && 
 r = await guest("POST", `/api/join/${weddingLink.token}`, { name: "Meera" });
 check("guests cannot join before payment", r.status === 403 && r.json.error === "wedding_not_open", r.json);
 
-// Setup before paying
+// Before payment the cockpit is browse-only: reads work, setting up and using are refused
+r = await owner("GET", `/api/w/${W}/guests`);
+check("unpaid: owner can still browse", r.status === 200, r.json);
+for (const [m, path] of [["POST", "functions"], ["POST", "venues"], ["POST", "menus"], ["POST", "chat"], ["POST", "blessings"], ["POST", "media"], ["POST", "shagun/goals"]]) {
+  r = await owner(m, `/api/w/${W}/${path}`, {});
+  check(`unpaid: ${m} ${path} is refused`, r.status === 402 && r.json.error === "pay_to_unlock", r.json);
+}
+r = await owner("PATCH", `/api/w/${W}`, { coupleOne: "Asha", coupleTwo: "Vikram", city: "Udaipur" });
+check("unpaid: the couple's details can still be saved", r.status === 200, r.json);
+
+// Pay (simulated in local mode)
+r = await owner("GET", `/api/w/${W}/checkout?pack=utsav&extra=1`);
+check("quote: Utsav + 100 guests", r.json.amountPaise === 1499900 + 149900 && r.json.kind === "purchase", r.json);
+r = await owner("POST", `/api/w/${W}/checkout`, { packId: "utsav", extraGuestBlocks: 1 });
+check("create order (UPI or test mode)", r.status === 200 && ["demo", "upi"].includes(r.json.provider), r.json);
+r = await owner("POST", "/api/payments/demo", { orderId: r.json.orderId });
+check("demo payment", r.status === 200, r.json);
+r = await owner("GET", `/api/w/${W}`);
+check("wedding active on Utsav: 250+100 guests, 500 photos, 5 co-owners", r.json.wedding.status === "active" && r.json.wedding.pack_id === "utsav" && r.json.wedding.guest_cap === 350 && r.json.wedding.photo_cap === 500 && r.json.wedding.co_host_cap === 5, r.json.wedding);
+check("Utsav unlocks shagun, photographer still greyed", r.json.features.find((f) => f.feature_id === "shagun")?.included && !r.json.features.find((f) => f.feature_id === "photographer")?.included);
+
+// Setup (only possible once paid)
 r = await owner("POST", `/api/w/${W}/venues`, { name: "City Palace", address: "Udaipur", mapUrl: "https://maps.google.com/?q=City+Palace" });
 check("add venue", r.status === 200, r.json);
 const V = r.json.id;
@@ -95,23 +116,6 @@ check("add menu", r.status === 200, r.json);
 r = await owner("PATCH", `/api/w/${W}`, { welcomeNote: "Welcome to our wedding!", familyLine: "Sharma & Rathore families" });
 check("edit wedding details", r.status === 200, r.json);
 
-// Rasm covers 3 functions: buying it with 4 is refused; Utsav is fine.
-const extraFns = [];
-for (const n of ["Haldi", "Mehendi", "Reception"]) extraFns.push((await owner("POST", `/api/w/${W}/functions`, { name: n })).json.id);
-r = await owner("GET", `/api/w/${W}/checkout?pack=shagun`);
-check("Rasm refused for a wedding with 4 functions", r.status === 409 && r.json.error === "too_many_functions_for_pack", r.json);
-for (const id of extraFns) await owner("DELETE", `/api/w/${W}/functions/${id}`);
-
-// Pay (simulated in local mode)
-r = await owner("GET", `/api/w/${W}/checkout?pack=utsav&extra=1`);
-check("quote: Utsav + 100 guests", r.json.amountPaise === 1499900 + 149900 && r.json.kind === "purchase", r.json);
-r = await owner("POST", `/api/w/${W}/checkout`, { packId: "utsav", extraGuestBlocks: 1 });
-check("create order (UPI or test mode)", r.status === 200 && ["demo", "upi"].includes(r.json.provider), r.json);
-r = await owner("POST", "/api/payments/demo", { orderId: r.json.orderId });
-check("demo payment", r.status === 200, r.json);
-r = await owner("GET", `/api/w/${W}`);
-check("wedding active on Utsav: 250+100 guests, 500 photos, 5 co-owners", r.json.wedding.status === "active" && r.json.wedding.pack_id === "utsav" && r.json.wedding.guest_cap === 350 && r.json.wedding.photo_cap === 500 && r.json.wedding.co_host_cap === 5, r.json.wedding);
-check("Utsav unlocks shagun, photographer still greyed", r.json.features.find((f) => f.feature_id === "shagun")?.included && !r.json.features.find((f) => f.feature_id === "photographer")?.included);
 
 // Add-ons after going live: +500 photos only
 r = await owner("GET", `/api/w/${W}/checkout?pack=utsav&extra=0&photos=1`);

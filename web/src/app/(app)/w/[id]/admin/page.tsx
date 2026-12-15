@@ -77,8 +77,8 @@ function Home() {
           <div className="flex items-start gap-3">
             <IconLock className="mt-1 h-6 w-6 flex-none text-gold-light" />
             <div>
-              <p className="font-display text-2xl font-semibold text-primary-ink">Not live yet</p>
-              <p className="mt-1 text-[15px] text-primary-ink/80">Set everything up - it&apos;s all saved. Guests can join as soon as you choose a pack.</p>
+              <p className="font-display text-2xl font-semibold text-primary-ink">Browse only until you pay</p>
+              <p className="mt-1 text-[15px] text-primary-ink/80">Look around every part of the cockpit. Setting up, adding guests and photos unlock the moment you choose a pack.</p>
             </div>
           </div>
           {can(b.me, "billing") ? (

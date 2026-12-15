@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { useBundle } from "@/lib/client/wedding";
-import { isAdmin } from "@/lib/client/types";
+import { can, isAdmin } from "@/lib/client/types";
 import { packById } from "@/lib/packs";
 import { FullScreenLoader, OfflineBanner } from "@/components/ui/kit";
 import { TestPanel } from "@/components/app/TestPanel";
@@ -52,6 +52,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         </div>
       </header>
       <OfflineBanner show={b.offline} />
+      {b.wedding.status === "draft" && path !== base && !path.startsWith(`${base}/billing`) && (
+        <div className="mx-4 mt-3 flex items-center gap-3 rounded-2xl bg-gold-pale/70 px-4 py-3 text-sm text-ink ring-1 ring-line-soft" role="status">
+          <span className="min-w-0 flex-1">Browse only - choose a pack to start setting up and using the app.</span>
+          {can(b.me, "billing") && <Link href={`${base}/billing`} className="btn btn-sm btn-primary whitespace-nowrap">Unlock</Link>}
+        </div>
+      )}
       {children}
       <TestPanel />
       <nav className="tabbar" aria-label="Cockpit">

@@ -37,6 +37,7 @@ const MESSAGES: Record<string, string> = {
   link_not_open_yet: "This link opens closer to the day. Please try again later.",
   link_expired: "This link has expired. Please ask the family for a new one.",
   removed: "You no longer have access to this wedding. Please speak to the family if this is a mistake.",
+  pay_to_unlock: "This wedding isn't unlocked yet. Choose a pack to start setting up and using it.",
   guest_cap_reached: "The guest list is full for now. Please let the family know so they can make room.",
   wedding_closed: "This wedding's app has been closed by the family.",
   wedding_not_open: "The family is still preparing the app. Please try this link again soon.",
