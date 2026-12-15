@@ -6,7 +6,8 @@ import { useBundle, getSalutation } from "@/lib/client/wedding";
 import { sectionLive, type Goal } from "@/lib/client/types";
 import { rupees } from "@/lib/packs";
 import { useT } from "@/lib/client/i18n";
-import { Diya, Empty, QR, Sheet, useToast } from "@/components/ui/kit";
+import { Diya, Empty, PetalBurst, QR, Sheet, useToast } from "@/components/ui/kit";
+import { Petals } from "@/components/motifs/Petals";
 import { CornerFlourish, LotusDivider } from "@/components/motifs/Ornaments";
 import { Mandala } from "@/components/motifs/Mandala";
 import { GOAL_ICONS, IconCheck, IconChevronRight, IconCopy, IconGift } from "@/components/motifs/Icons";
@@ -35,6 +36,12 @@ export default function Shagun() {
   const [askDone, setAskDone] = useState(false);
   const [fallback, setFallback] = useState(false);
   const left = useRef(false);
+  const [celebrate, setCelebrate] = useState(0);
+  useEffect(() => {
+    if (!celebrate) return;
+    const t = setTimeout(() => setCelebrate(0), 11_500); // the last petal has landed
+    return () => clearTimeout(t);
+  }, [celebrate]);
 
   const loadMine = useCallback(() => {
     api<{ notes: Note[] }>(`/api/w/${b.wedding.id}/shagun/notes`).then((r) => setMine(r.notes.filter((n) => n.mine))).catch(() => {});
@@ -105,8 +112,12 @@ export default function Shagun() {
     }
   }
 
-  async function confirm(ok: boolean) {
+  async function confirm(ok: boolean, cheer = false) {
     if (!pending) return;
+    if (ok && cheer) {
+      setCelebrate((n) => n + 1);
+      navigator.vibrate?.([10, 40, 18]);
+    }
     if (!ok) await api(`/api/w/${b.wedding.id}/shagun/notes/${pending.id}`, { method: "DELETE" }).catch(() => {});
     toast(ok ? tt("Thank you, {name}. {couple} will see your blessing.", { name: b.me.display_name.split(" ")[0], couple }) : tt("No problem - nothing was recorded."));
     setPending(null);
@@ -147,7 +158,7 @@ export default function Shagun() {
               const t = totalFor(g.id);
               const pct = g.target_paise && t ? Math.min(100, Math.round((t.total_paise / g.target_paise) * 100)) : 0;
               return (
-                <button key={g.id} onClick={() => open(g)} className="rise card-royal relative block w-full p-5 text-left active:scale-[0.99]" style={{ "--i": i } as React.CSSProperties}>
+                <button key={g.id} onClick={() => open(g)} className="tap tap-soft rise card-royal relative block w-full p-5 text-left" style={{ "--i": i } as React.CSSProperties}>
                   <CornerFlourish className="absolute right-2 top-2 h-8 w-8 rotate-90 text-gold/40" />
                   <div className="flex items-start gap-4">
                     <span className="grid h-14 w-14 flex-none place-items-center rounded-2xl bg-primary text-gold-light ring-2 ring-gold-light/40"><Icon className="h-7 w-7" /></span>
@@ -159,9 +170,7 @@ export default function Shagun() {
                   {(g.target_paise || (s.show_progress && t)) && (
                     <div className="mt-4">
                       {g.target_paise && s.show_progress ? (
-                        <div className="h-2.5 overflow-hidden rounded-full bg-gold-pale">
-                          <div className="h-full rounded-full bg-gradient-to-r from-gold to-gold-light transition-all duration-1000" style={{ width: `${Math.max(pct, t ? 4 : 0)}%` }} />
-                        </div>
+                        <FillBar pct={Math.max(pct, t ? 4 : 0)} />
                       ) : null}
                       <div className="mt-2 flex items-baseline justify-between text-sm">
                         <span className="font-semibold text-primary">
@@ -247,12 +256,52 @@ export default function Shagun() {
         <button className="btn btn-primary btn-block mt-5" onClick={() => { setFallback(false); setAskDone(true); }}>{tt("I've paid")}</button>
       </Sheet>
 
+      {/* ------------------------------------------------ paid: petals and a gold seal */}
+      {celebrate > 0 && (
+        <div key={celebrate} className="pointer-events-none fixed inset-0 z-[70]" aria-hidden="true">
+          <Petals />
+          <PetalBurst count={30} />
+          <div className="absolute inset-0 grid place-items-center">
+            <span className="seal-pop grid h-24 w-24 place-items-center rounded-full bg-gradient-to-b from-gold-light to-gold text-bg-deeper shadow-2xl ring-4 ring-surface">
+              <IconCheck className="h-11 w-11" />
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* ------------------------------------------------ back from UPI */}
       <Sheet open={askDone && Boolean(pending)} onClose={() => void confirm(true)} title={tt("Did it go through?")}>
         <p className="-mt-1 mb-5 text-ink-soft">{tt("{amount} to {name}", { amount: pending ? rupees(pending.amount) : "", name: s.payee_name })}</p>
-        <button className="btn btn-primary btn-block" onClick={() => void confirm(true)}><IconCheck className="h-5 w-5" /> {tt("Yes, it's paid")}</button>
+        <button className="btn btn-primary btn-block" onClick={() => void confirm(true, true)}><IconCheck className="h-5 w-5" /> {tt("Yes, it's paid")}</button>
         <button className="btn btn-ghost btn-block mt-2" onClick={() => void confirm(false)}>{tt("No, it didn't go through")}</button>
       </Sheet>
     </main>
+  );
+}
+
+/** A goal's progress: fills from the left the first time it comes into view. */
+function FillBar({ pct }: { pct: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === "undefined") return setShown(true);
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) {
+        setShown(true);
+        io.disconnect();
+      }
+    }, { threshold: 0.6 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className="h-2.5 overflow-hidden rounded-full bg-gold-pale">
+      {/* Full width, slid left: moving it (not resizing it) keeps the rounded end round. */}
+      <div className="h-full" style={{ width: `${pct}%` }}>
+        <div className="fill-bar h-full rounded-full bg-gradient-to-r from-gold to-gold-light" style={shown ? { translate: "0 0" } : undefined} />
+      </div>
+    </div>
   );
 }

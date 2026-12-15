@@ -55,7 +55,17 @@ export default function Share() {
             {manage && <button className="flex w-full items-center justify-center gap-2 py-2 text-sm text-danger" onClick={() => void reset(main)}><IconRefresh className="h-4 w-4" /> Reset link (if it was shared too widely)</button>}
           </>
         ) : (
-          manage && <button className="btn btn-primary btn-block" onClick={async () => { await api(`/api/w/${b.wedding.id}/links`, { body: {} }); await reload(); }}>Create the wedding link</button>
+          manage && (
+            <button className="btn btn-primary btn-block" onClick={async () => {
+              try {
+                await api(`/api/w/${b.wedding.id}/links`, { body: {} });
+                await reload();
+                toast("Your wedding link is ready to share");
+              } catch (e) {
+                toast(friendly(e), "error");
+              }
+            }}>Create the wedding link</button>
+          )
         )}
 
       </div>
@@ -91,6 +101,14 @@ function WindowSheet({ link, onClose, onSaved }: { link: JoinLink | null; onClos
   return (
     <Sheet open={Boolean(link)} onClose={onClose} title="When the link works">
       <p className="-mt-1 mb-4 text-ink-soft">Optional. New guests can join only between these dates. People already in are never affected.</p>
+      {b.wedding.ends_on && (
+        <div className="no-scrollbar -mx-5 mb-4 flex gap-2 overflow-x-auto px-5">
+          <button className="chip" aria-pressed={!from && until === b.wedding.ends_on} onClick={() => { setFrom(""); setUntil(b.wedding.ends_on!); }}>Until the last day</button>
+          {b.wedding.starts_on && (
+            <button className="chip" aria-pressed={from === b.wedding.starts_on && until === b.wedding.ends_on} onClick={() => { setFrom(b.wedding.starts_on!); setUntil(b.wedding.ends_on!); }}>Only the wedding days</button>
+          )}
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <Field label="From">{(id) => <input id={id} type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} />}</Field>
         <Field label="Until">{(id) => <input id={id} type="date" className="input" value={until} min={from || undefined} onChange={(e) => setUntil(e.target.value)} />}</Field>

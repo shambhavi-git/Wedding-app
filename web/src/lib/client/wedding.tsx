@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError, api } from "./api";
 import type { Bundle } from "./types";
 import { useApplyLook } from "./look";
@@ -34,10 +34,15 @@ export function WeddingProvider({ id, children }: { id: string; children: ReactN
   const [error, setError] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(true);
   const [offline, setOffline] = useState(false);
+  // Only the newest refresh may update the screen: an older one finishing late
+  // (e.g. started before a save) must never show stale data.
+  const latest = useRef(0);
 
   const refresh = useCallback(async () => {
+    const mine = ++latest.current;
     try {
       const b = await api<Bundle>(`/api/w/${id}`);
+      if (mine !== latest.current) return;
       setBundle(b);
       setError(null);
       setOffline(false);
@@ -48,6 +53,7 @@ export function WeddingProvider({ id, children }: { id: string; children: ReactN
         /* storage full or private mode */
       }
     } catch (e) {
+      if (mine !== latest.current) return;
       const err = e instanceof ApiError ? e : new ApiError("server_error", 500);
       if (err.code === "offline" || err.status >= 500) setOffline(true);
       else {

@@ -16,11 +16,12 @@ import { StoryHero } from "@/components/app/StoryHero";
 import { BlessingCard } from "@/components/app/Blessings";
 import { AdminInviteBanner } from "@/components/app/AdminInviteBanner";
 import { Countdown } from "@/components/ui/kit";
+import { IconGames } from "@/components/games/shared";
 import { ArchFrame, CornerFlourish, LotusDivider, MarigoldToran } from "@/components/motifs/Ornaments";
 import { Bouquet, FloralCorner, FloralSwag } from "@/components/motifs/Blossom";
 import { Mandala } from "@/components/motifs/Mandala";
 import { Namaste } from "@/components/motifs/Namaste";
-import { IconCalendar, IconChat, IconChevronRight, IconClock, IconGallery, IconGift, IconMenu, IconPin, IconPlus, IconShirt } from "@/components/motifs/Icons";
+import { IconCalendar, IconChat, IconChevronRight, IconClock, IconGallery, IconGift, IconHeart, IconMenu, IconPin, IconPlus, IconShirt } from "@/components/motifs/Icons";
 
 export default function GuestHome() {
   const b = useBundle();
@@ -48,7 +49,9 @@ export default function GuestHome() {
     { href: `${base}/itinerary#menus`, label: t("Menus"), sub: t("Every meal"), icon: IconMenu, show: sectionLive(b, "menus") && b.menus.length > 0 },
     { href: `${base}/gallery`, label: t("Gallery"), sub: t("Live photos"), icon: IconGallery, show: sectionLive(b, "gallery") },
     { href: `${base}/shagun`, label: t("Shagun"), sub: t("Bless the couple"), icon: IconGift, show: sectionLive(b, "shagun") && Boolean(b.shagun) },
+    { href: `${base}/story`, label: t("Our story"), sub: t("How it all began"), icon: IconHeart, show: sectionLive(b, "couple_story") && ((b.storyChapters ?? 0) > 0 || b.couplePhotos.length > 0) },
     { href: `${base}/chat`, label: t("Chat"), sub: t("Announcements & groups"), icon: IconChat, show: sectionLive(b, "chat") },
+    { href: `${base}/games`, label: t("Games"), sub: t("Couple quiz"), icon: IconGames, show: sectionLive(b, "games") },
   ].filter((t) => t.show);
   const story = sectionLive(b, "couple_story") && b.couplePhotos.length > 0;
 
@@ -66,7 +69,7 @@ export default function GuestHome() {
       </header>
 
       {story ? (
-        <StoryHero photos={b.couplePhotos} one={w.couple_one ?? ""} two={w.couple_two ?? ""} dates={weddingDates(w.starts_on, w.ends_on)} city={w.city} />
+        <StoryHero photos={b.couplePhotos} one={w.couple_one ?? ""} two={w.couple_two ?? ""} dates={weddingDates(w.starts_on, w.ends_on)} city={w.city} storyHref={(b.storyChapters ?? 0) > 0 ? `${base}/story` : undefined} />
       ) : (
       <section className="relative mx-auto mt-3 flex h-[400px] max-w-[330px] flex-col items-center justify-center px-8 text-center">
         <ArchFrame animate className="absolute inset-0 h-full w-full text-gold" />
@@ -119,7 +122,7 @@ export default function GuestHome() {
         {up && (
           <Link
             href={`${base}/f/${up.fn.id}`}
-            className={`rise block p-5 ${upLook ? "fn-banner rounded-[22px] shadow-xl" : "card-dark"}`}
+            className={`tap tap-soft rise block p-5 ${upLook ? "fn-banner rounded-[22px] shadow-xl" : "card-dark"}`}
             style={{ "--i": 8, ...(upLook ? { "--fn-from": upLook.from, "--fn-to": upLook.to } : {}) } as React.CSSProperties}
           >
             {upLook ? <FunctionArt look={upLook} /> : <Mandala className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 text-gold-light/10" />}
@@ -157,7 +160,7 @@ export default function GuestHome() {
         {tiles.length > 0 && (
           <div className="grid grid-cols-2 gap-3">
             {tiles.map((t, i) => (
-              <Link key={t.href} href={t.href} className="rise card flex flex-col items-start gap-3 p-4 active:scale-[0.98]" style={{ "--i": 10 + i } as React.CSSProperties}>
+              <Link key={t.href} href={t.href} className="tap rise card flex flex-col items-start gap-3 p-4" style={{ "--i": 10 + i } as React.CSSProperties}>
                 <span className="grid h-11 w-11 place-items-center rounded-2xl bg-gold-pale/70 text-primary ring-1 ring-line-soft"><t.icon className="h-6 w-6" /></span>
                 <span>
                   <span className="block font-display text-xl font-semibold text-primary">{t.label}</span>
@@ -169,7 +172,7 @@ export default function GuestHome() {
         )}
 
         {mode !== "installed" && (
-          <button onClick={() => setInstall(true)} className="rise card flex w-full items-center gap-3 p-4 text-left" style={{ "--i": 14 } as React.CSSProperties}>
+          <button onClick={() => setInstall(true)} className="tap tap-soft rise card flex w-full items-center gap-3 p-4 text-left" style={{ "--i": 14 } as React.CSSProperties}>
             <span className="grid h-11 w-11 place-items-center rounded-2xl bg-primary text-gold-light"><IconPlus className="h-5 w-5" /></span>
             <span className="flex-1">
               <span className="block font-display text-lg font-semibold text-ink">{t("Add to your home screen")}</span>

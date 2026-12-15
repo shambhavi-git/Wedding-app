@@ -36,6 +36,8 @@ export default function Team() {
     try {
       await api(`/api/w/${b.wedding.id}/members/${m.user_id}`, { body: { action: "permissions", permissions: next } });
       await reload();
+      const title = PERMS.find((p) => p.id === perm)?.title ?? "Control";
+      toast(`${title} ${on ? "given to" : "taken from"} ${m.display_name}`);
     } catch (e) {
       toast(friendly(e), "error");
     }
@@ -112,6 +114,9 @@ export default function Team() {
               )}
             </div>
           ))
+        )}
+        {!loading && owner && coCount === 0 && (
+          <p className="card px-4 py-5 text-center text-[15px] text-ink-soft">No co-owners yet. Tap <span className="font-semibold text-primary">Invite a co-owner</span> and send the link to a sibling, parent or planner on WhatsApp.</p>
         )}
       </div>
 

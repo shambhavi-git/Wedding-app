@@ -1,19 +1,22 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArchFrame, LotusDivider } from "@/components/motifs/Ornaments";
-import { tr } from "@/lib/client/i18n";
+import { useT } from "@/lib/client/i18n";
 import { FloralCorner } from "@/components/motifs/Blossom";
-import { IconChevronLeft, IconChevronRight, IconX } from "@/components/motifs/Icons";
+import { IconChevronLeft, IconChevronRight, IconHeart, IconX } from "@/components/motifs/Icons";
 
 type Photo = { id: string; url: string };
 
 /**
  * "Our story": the couple's photos inside the palace arch, each slowly pushing
  * in and drifting (Ken Burns) and dissolving into the next. Tap to open them
- * full screen.
+ * full screen. With storyHref (the couple wrote chapters), a "Read our story"
+ * link leads to the full story screen.
  */
-export function StoryHero({ photos, one, two, dates, city }: { photos: Photo[]; one: string; two: string; dates: string | null; city: string | null }) {
+export function StoryHero({ photos, one, two, dates, city, storyHref }: { photos: Photo[]; one: string; two: string; dates: string | null; city: string | null; storyHref?: string }) {
+  const { t } = useT();
   const [i, setI] = useState(0);
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -28,7 +31,7 @@ export function StoryHero({ photos, one, two, dates, city }: { photos: Photo[]; 
         <button
           onClick={() => setOpen(true)}
           aria-label="Open our story"
-          className="absolute inset-x-[7%] bottom-[3%] top-[6%] overflow-hidden rounded-t-[999px] bg-bg-deep"
+          className="tap tap-soft absolute inset-x-[7%] bottom-[3%] top-[6%] overflow-hidden rounded-t-[999px] bg-bg-deep"
         >
           {photos.map((p, n) => (
             <div key={p.id} className="absolute inset-0 transition-opacity duration-[1800ms] ease-in-out" style={{ opacity: n === i ? 1 : 0 }}>
@@ -44,7 +47,7 @@ export function StoryHero({ photos, one, two, dates, city }: { photos: Photo[]; 
           ))}
           <div className="absolute inset-x-0 bottom-0 h-[58%] bg-gradient-to-t from-bg-deeper via-bg-deeper/70 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 px-6 pb-7 text-center text-primary-ink">
-            <p className="font-royal text-[10px] tracking-[0.36em] text-gold-light">{tr("THE WEDDING OF")}</p>
+            <p className="font-royal text-[10px] tracking-[0.36em] text-gold-light">{t("THE WEDDING OF")}</p>
             <h1 className="script foil mt-1 text-[46px] leading-[1.05]">
               {one} <span className="font-display text-2xl italic text-gold-light">&amp;</span> {two}
             </h1>
@@ -64,12 +67,19 @@ export function StoryHero({ photos, one, two, dates, city }: { photos: Photo[]; 
           </div>
         )}
       </section>
+      {storyHref && (
+        <div className="mt-6 flex justify-center">
+          <Link href={storyHref} className="inline-flex items-center gap-2 rounded-full bg-surface px-5 py-2.5 font-display text-lg font-semibold text-primary shadow-sm ring-1 ring-line active:scale-95">
+            <IconHeart className="h-4 w-4 text-gold" /> {t("Read our story")} <IconChevronRight className="h-4 w-4 text-gold" />
+          </Link>
+        </div>
+      )}
       {open && <StoryViewer photos={photos} start={i} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function StoryViewer({ photos, start, onClose }: { photos: Photo[]; start: number; onClose: () => void }) {
+export function StoryViewer({ photos, start, onClose }: { photos: Photo[]; start: number; onClose: () => void }) {
   const [i, setI] = useState(start);
   const [x0, setX0] = useState<number | null>(null);
   const go = (d: number) => setI((n) => (n + d + photos.length) % photos.length);

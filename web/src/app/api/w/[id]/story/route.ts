@@ -3,19 +3,63 @@ import { asUser } from "@/lib/server/db";
 import { HttpError, body, handle, requireSession, uuid } from "@/lib/server/http";
 import { createUploadTarget, signedUrls } from "@/lib/server/storage";
 
-/** Couple photos for the admin screen (finished ones, with links). */
+type ChapterRow = {
+  id: string;
+  sort: number;
+  title: string;
+  when_label: string | null;
+  place: string | null;
+  body: string | null;
+  icon: string;
+  video_kind: string | null;
+  video_ref: string | null;
+  hidden: boolean;
+};
+type PhotoRow = { id: string; chapter_id?: string; storage_key: string; width: number | null; height: number | null; sort: number; status: string };
+
+/**
+ * The whole story for the person asking: the couple photos (home screen
+ * slideshow) and the chapters with their photos and video. The database
+ * decides what each person sees: guests get published chapters only while the
+ * story is on for their wedding; admins also get drafts.
+ */
 export const GET = handle<{ id: string }>(async (_req, p) => {
   const id = uuid.parse(p.id);
   const s = await requireSession();
-  const rows = await asUser(s, (tx) =>
-    tx.query<{ id: string; storage_key: string; width: number | null; height: number | null; sort: number; status: string }>(
+  const { couple, chapters, photos } = await asUser(s, async (tx) => ({
+    couple: await tx.query<PhotoRow>(
       "select id, storage_key, width, height, sort, status from public.couple_photos where wedding_id = $1 order by sort, created_at",
       [id],
     ),
-  );
-  const live = rows.filter((r) => r.status === "live");
-  const urls = await signedUrls(live.map((r) => r.storage_key), 3600);
-  return { photos: live.map((r) => ({ id: r.id, url: urls[r.storage_key] ?? null, width: r.width, height: r.height, sort: r.sort })) };
+    chapters: await tx.query<ChapterRow>(
+      `select id, sort, title, when_label, place, body, icon, video_kind, video_ref, hidden
+       from public.story_chapters where wedding_id = $1 order by sort, created_at`,
+      [id],
+    ),
+    photos: await tx.query<PhotoRow>(
+      `select id, chapter_id, storage_key, width, height, sort, status
+       from public.story_photos where wedding_id = $1 and status = 'live' order by sort, created_at`,
+      [id],
+    ),
+  }));
+  const live = couple.filter((r) => r.status === "live");
+  const urls = await signedUrls([...live, ...photos].map((r) => r.storage_key), 12 * 3600);
+  const pic = (r: PhotoRow) => ({ id: r.id, url: urls[r.storage_key] ?? null, width: r.width, height: r.height, sort: r.sort });
+  return {
+    photos: live.map(pic),
+    chapters: chapters.map((c) => ({
+      id: c.id,
+      sort: c.sort,
+      title: c.title,
+      when_label: c.when_label,
+      place: c.place,
+      body: c.body,
+      icon: c.icon,
+      hidden: c.hidden,
+      video: c.video_kind && c.video_ref ? { kind: c.video_kind, ref: c.video_ref } : null,
+      photos: photos.filter((ph) => ph.chapter_id === c.id).map(pic).filter((ph) => ph.url),
+    })),
+  };
 });
 
 const Create = z.object({

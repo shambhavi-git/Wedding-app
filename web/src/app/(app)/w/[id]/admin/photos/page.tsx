@@ -112,7 +112,12 @@ function Photos() {
           {current && <div className="flex justify-end px-4 pb-2"><DownloadAll functionId={current.id} functionName={current.name} /></div>}
           <div className="px-1 pt-1">
             {photos.loading ? <div className="py-16"><Spinner /></div> : !photos.items.length ? (
-              <div className="px-3"><Empty icon={<IconGallery className="h-8 w-8" />} title="No photos yet" body="Photos guests take appear here, sorted by function." /></div>
+              <div className="px-3"><Empty
+                  icon={<IconGallery className="h-8 w-8" />}
+                  title={current ? `No ${current.name} photos yet` : "No photos yet"}
+                  body={current ? `Photos taken during ${current.name} land here on their own.` : "Photos guests take appear here, sorted by function. Take the first one to see how it works."}
+                  action={<button className="btn btn-primary" onClick={() => setCamera(true)}><IconCamera className="h-4 w-4" /> Take a photo</button>}
+                /></div>
             ) : (
               <PhotoGrid photos={photos.items} onOpen={setOpen} hasMore={photos.hasMore} onMore={() => void photos.more()} />
             )}

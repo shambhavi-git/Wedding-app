@@ -85,7 +85,7 @@ export default function ChatList() {
             const unread = r.last_at && (!seen[r.id] || seen[r.id] < r.last_at);
             return (
               <li key={r.id} className="rise" style={{ "--i": i } as React.CSSProperties}>
-                <Link href={`/w/${b.wedding.id}/chat/${r.id}`} className={`card flex items-center gap-3 p-4 ${r.kind === "announcements" ? "ring-1 ring-gold/50" : ""}`}>
+                <Link href={`/w/${b.wedding.id}/chat/${r.id}`} className={`tap tap-soft card flex items-center gap-3 p-4 ${r.kind === "announcements" ? "ring-1 ring-gold/50" : ""}`}>
                   <span className={`grid h-12 w-12 flex-none place-items-center rounded-2xl ${r.kind === "group" ? "bg-gold-pale/70 text-primary" : "bg-primary text-gold-light"}`}>
                     <Icon className="h-6 w-6" />
                   </span>

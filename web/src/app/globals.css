@@ -539,6 +539,53 @@ html[lang="hi"] [class*="tracking-"] { letter-spacing: 0.01em !important; }
 .sheet { animation: sheet-up 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .backdrop { animation: fade 0.3s ease both; }
 
+/* Micro-interactions: short, transform/opacity only. They use the separate
+   `scale`/`translate` properties so they combine with entrance animations
+   (.rise holds a transform) instead of fighting them. */
+.tap { transition: scale 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+.tap:active { scale: var(--tap-scale, 0.96); transition-duration: 0.06s; }
+.tap-soft { --tap-scale: 0.985; }
+/* Photos fade and settle in once loaded; the tile already has its size. */
+.img-in { opacity: 0; scale: 1.06; transition: opacity 0.35s ease, scale 0.55s cubic-bezier(0.22, 1, 0.36, 1); }
+.img-in.is-loaded { opacity: 1; scale: 1; }
+.lb-img { opacity: 0; transition: opacity 0.3s ease; }
+.lb-img.is-loaded { opacity: 1; }
+/* Guest tab bar: a gold bar glides to the active tab; its icon gives a small hop. */
+.tab-ind { transition: translate 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease; }
+@keyframes tab-pop { 0% { scale: 0.82; } 55% { scale: 1.12; } 100% { scale: 1; } }
+.tab-pop { animation: tab-pop 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
+/* Camera: a quick shutter blink, the button squeezes, and the shot flies to the corner. */
+@keyframes shutter { 0%, 100% { scale: 1 0; } 45%, 55% { scale: 1 1; } }
+.shutter-top, .shutter-bottom { position: absolute; inset-inline: 0; height: 50%; background: #000; animation: shutter 0.2s ease-in-out both; }
+.shutter-top { top: 0; transform-origin: top; }
+.shutter-bottom { bottom: 0; transform-origin: bottom; }
+@keyframes shot-flash { from { opacity: 0.55; } to { opacity: 0; } }
+.shot-flash { animation: shot-flash 0.35s ease-out 0.1s both; }
+@keyframes shutter-press { 0% { scale: 1; } 35% { scale: 0.8; } 100% { scale: 1; } }
+.shutter-press { animation: shutter-press 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes thumb-bump { 0% { scale: 1; } 40% { scale: 1.14; } 100% { scale: 1; } }
+.thumb-bump { animation: thumb-bump 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+/* Progress bars fill from the left the first time they're seen. */
+.fill-bar { translate: -100% 0; transition: translate 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.1s; }
+/* Shagun paid: a gold seal blooms in the middle, then fades. */
+@keyframes seal-pop {
+  0% { opacity: 0; scale: 0.5; }
+  18% { opacity: 1; scale: 1.08; }
+  28% { scale: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; scale: 1.04; }
+}
+.seal-pop { animation: seal-pop 2s cubic-bezier(0.22, 1, 0.36, 1) both; }
+/* Blessing sent: the letter flies off, a tick blooms in its place. */
+@keyframes letter-fly {
+  0% { translate: 0 0; rotate: 0deg; scale: 1; opacity: 1; }
+  100% { translate: 34px -46px; rotate: -16deg; scale: 0.5; opacity: 0; }
+}
+.letter-fly { animation: letter-fly 0.7s cubic-bezier(0.5, 0, 0.75, 0) 0.15s both; }
+.sent-tick { animation: bloom-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.6s both; }
+@keyframes sent-ring { 0% { opacity: 0.7; scale: 0.9; } 100% { opacity: 0; scale: 1.7; } }
+.sent-ring { animation: sent-ring 0.9s ease-out 0.6s both; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -638,3 +685,41 @@ html[lang="hi"] [class*="tracking-"] { letter-spacing: 0.01em !important; }
   from { opacity: 0; max-height: 0; padding-top: 0; padding-bottom: 0; margin-bottom: 0; transform: scale(0.94); }
   to { opacity: 1; max-height: 80px; transform: none; }
 }
+/* ===========================================================   Our story 2.0: chapters on a gold thread (guest "Our story" screen).
+   Motion is transform/opacity only; reduced motion shows everything still.
+   ================================================================== */
+.story-reveal { opacity: 0; transform: translateY(26px); transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+.story-reveal[data-in] { opacity: 1; transform: none; }
+.story-node { transform: scale(0.6); opacity: 0; transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.4s ease; box-shadow: 0 0 0 1px var(--gold-light), 0 8px 20px -8px color-mix(in oklab, var(--primary) 70%, transparent); }
+.story-node[data-in] { transform: none; opacity: 1; }
+.story-thread { background: var(--line-soft); border-radius: 2px; }
+.story-thread-fill { background: linear-gradient(to bottom, var(--gold-light), var(--gold), var(--primary)); transform-origin: top; transform: scaleY(var(--p, 0)); border-radius: 2px; }
+.story-polaroid {
+  background: var(--surface);
+  padding: 8px 8px 26px;
+  border-radius: 6px;
+  box-shadow: 0 1px 0 var(--line-soft), 0 18px 34px -18px color-mix(in oklab, var(--bg-deeper) 70%, transparent);
+  transform: translate3d(0, var(--drift, 0px), 0) rotate(var(--tilt, 0deg));
+  will-change: transform;
+}
+.story-polaroid:active { transform: translate3d(0, var(--drift, 0px), 0) rotate(var(--tilt, 0deg)) scale(0.98); }
+.story-dropcap::first-letter { float: left; font-family: var(--font-script); font-size: 3.3em; line-height: 0.82; padding: 0.06em 0.1em 0 0; color: var(--primary); }
+.story-frame { box-shadow: 0 0 0 1px var(--line), 0 18px 34px -18px color-mix(in oklab, var(--bg-deeper) 70%, transparent); }
+@keyframes story-cue { 0%, 100% { transform: translateY(0); opacity: 0.75; } 50% { transform: translateY(6px); opacity: 1; } }
+.story-cue svg { animation: story-cue 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .story-reveal, .story-node { opacity: 1; transform: none; transition: none; }
+  .story-polaroid { transform: rotate(var(--tilt, 0deg)); }
+  .story-thread-fill { transform: none; }
+  .story-cue svg { animation: none; }
+}
+/* ---------------------------------------------------------- couple quiz & games (Shahi) */
+@keyframes game-card-in { from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 42px)) rotate(calc(var(--dir, 1) * 2deg)); } to { opacity: 1; transform: none; } }
+.game-card { animation: game-card-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.game-bar-fill { transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+.game-side { transition: transform 0.15s ease, box-shadow 0.25s ease; }
+.game-side:active { box-shadow: 0 0 0 2px var(--gold) inset; }
+.game-face { color: var(--primary-ink); box-shadow: 0 0 0 3px var(--surface), 0 0 0 4.5px var(--gold), 0 10px 22px -10px rgb(42 6 16 / 0.45); }
+.game-face-one { background: radial-gradient(circle at 35% 30%, var(--primary-2), var(--primary)); }
+.game-face-two { background: radial-gradient(circle at 35% 30%, var(--gold-light), var(--gold-deep)); }
+@media (prefers-reduced-motion: reduce) { .game-card { animation: none; } .game-bar-fill { transition: none; } }

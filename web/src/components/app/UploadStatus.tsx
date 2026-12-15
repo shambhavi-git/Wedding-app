@@ -23,7 +23,7 @@ export function UploadStatus() {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="card-dark scale-in fixed bottom-[96px] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2.5 text-sm shadow-xl"
+        className="tap card-dark scale-in fixed bottom-[96px] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2.5 text-sm shadow-xl"
         aria-live="polite"
       >
         {q.waiting ? (

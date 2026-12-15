@@ -18,7 +18,15 @@ const IDEAS = [
   { title: "Our first home", icon: "home" as const, description: "A little place to call our own" },
   { title: "A car for road trips", icon: "car" as const, description: "Long drives, together" },
   { title: "Further studies", icon: "study" as const, description: "Investing in our future" },
+  { title: "Setting up our home", icon: "gift" as const, description: "Everything that makes a house a home" },
+  { title: "A furry friend", icon: "pet" as const, description: "A little one to come home to" },
 ];
+
+/** One tap fills the amounts: guests' suggested amounts, and the dream amount. */
+const AMOUNT_SETS = ["501, 1101, 2101", "1101, 2101, 5101", "2101, 5101, 11000", "5101, 11000, 21000"];
+const TARGETS = [50000, 100000, 200000, 300000, 500000];
+const lakh = (r: number) => (r >= 100000 ? `₹${r / 100000} lakh` : `₹${(r / 1000).toLocaleString("en-IN")}k`);
+const ideaGoal = (i: (typeof IDEAS)[number]): Goal => ({ id: "", title: i.title, description: i.description, icon: i.icon, target_paise: null, suggested_paise: [110100, 210100, 510100], sort: 0 });
 
 export default function ShagunAdmin() {
   const b = useBundle();
@@ -96,7 +104,7 @@ export default function ShagunAdmin() {
             <div className="space-y-2">
               <p className="text-sm text-ink-soft">Tap an idea to start, or add your own.</p>
               {IDEAS.map((i) => (
-                <button key={i.title} disabled={!editable} className="card flex w-full items-center gap-3 p-4 text-left" onClick={() => setGoal({ id: "", title: i.title, description: i.description, icon: i.icon, target_paise: null, suggested_paise: [110100, 210100, 510100], sort: 0 })}>
+                <button key={i.title} disabled={!editable} className="card flex w-full items-center gap-3 p-4 text-left" onClick={() => setGoal(ideaGoal(i))}>
                   {(() => { const I = GOAL_ICONS[i.icon]; return <I className="h-6 w-6 text-gold" />; })()}
                   <span className="font-display text-lg text-ink">{i.title}</span>
                 </button>
@@ -123,6 +131,21 @@ export default function ShagunAdmin() {
               })}
             </ul>
           )}
+          {editable && b.goals.length > 0 && (() => {
+            const more = IDEAS.filter((i) => !b.goals.some((g) => g.title.trim().toLowerCase() === i.title.toLowerCase()));
+            if (!more.length) return null;
+            return (
+              <div className="mt-3">
+                <p className="mb-2 text-sm text-ink-soft">More ideas</p>
+                <div className="flex flex-wrap gap-2">
+                  {more.map((i) => {
+                    const I = GOAL_ICONS[i.icon];
+                    return <button key={i.title} className="chip" onClick={() => setGoal(ideaGoal(i))}><I className="h-4 w-4" /> {i.title}</button>;
+                  })}
+                </div>
+              </div>
+            );
+          })()}
         </section>
 
         {editable && (
@@ -202,8 +225,32 @@ function GoalSheet({ goal, onClose, confirmDelete }: { goal: Goal | null | undef
       </div>
       <Field label="Title">{(id) => <input id={id} className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Honeymoon in Kyoto" />}</Field>
       <Field label="A line about it">{(id) => <input id={id} className="input" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Cherry blossoms and quiet temples" />}</Field>
-      <Field label="Suggested amounts (₹)" hint="Separate with commas, e.g. 1101, 2101, 5101">{(id) => <input id={id} className="input" value={amounts} onChange={(e) => setAmounts(e.target.value)} />}</Field>
-      <Field label="Dream amount (₹)" hint="Optional - shown to guests as the goal">{(id) => <input id={id} className="input" inputMode="numeric" value={target} onChange={(e) => setTarget(e.target.value.replace(/[^\d]/g, ""))} />}</Field>
+      <Field label="Suggested amounts (₹)" hint="Tap a set, or type your own separated with commas">
+        {(id) => (
+          <>
+            <div className="no-scrollbar -mx-5 mb-2 flex gap-2 overflow-x-auto px-5">
+              {AMOUNT_SETS.map((a) => (
+                <button key={a} type="button" className="chip !min-h-[34px] !text-sm" aria-pressed={amounts.replace(/\s/g, "") === a.replace(/\s/g, "")} onClick={() => setAmounts(a)}>
+                  {a.split(", ").map((x) => `₹${Number(x).toLocaleString("en-IN")}`).join(" · ")}
+                </button>
+              ))}
+            </div>
+            <input id={id} className="input" value={amounts} onChange={(e) => setAmounts(e.target.value)} />
+          </>
+        )}
+      </Field>
+      <Field label="Dream amount (₹)" hint="Optional - shown to guests as the goal">
+        {(id) => (
+          <>
+            <div className="no-scrollbar -mx-5 mb-2 flex gap-2 overflow-x-auto px-5">
+              {TARGETS.map((t) => (
+                <button key={t} type="button" className="chip !min-h-[34px] !text-sm" aria-pressed={target === String(t)} onClick={() => setTarget(target === String(t) ? "" : String(t))}>{lakh(t)}</button>
+              ))}
+            </div>
+            <input id={id} className="input" inputMode="numeric" value={target} onChange={(e) => setTarget(e.target.value.replace(/[^\d]/g, ""))} />
+          </>
+        )}
+      </Field>
       <button className="btn btn-primary btn-block" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save"}</button>
       {goal?.id && (
         <button className="mt-3 w-full text-center text-sm text-danger" onClick={async () => {

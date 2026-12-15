@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, friendly } from "@/lib/client/api";
 import { useBundle } from "@/lib/client/wedding";
 import { onUploaded } from "@/lib/client/uploads";
@@ -12,6 +12,9 @@ import { Sheet, Spinner, useConfirm, useToast } from "@/components/ui/kit";
 import { IconChevronLeft, IconChevronRight, IconDownload, IconEyeOff, IconEye, IconFlag, IconMove, IconShare, IconTrash, IconX, IconGallery } from "@/components/motifs/Icons";
 
 type Page = { items: Photo[]; nextBefore: string | null };
+
+const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /** Photos the current person can see, newest first; polls for new ones. */
 export function usePhotos(functionId: string | null, opts: { mine?: boolean; poll?: boolean } = {}) {
@@ -85,6 +88,16 @@ export function usePhotos(functionId: string | null, opts: { mine?: boolean; pol
 
 /* ---------------------------------------------------------------- grid */
 
+/**
+ * Photos fade and settle in once they've loaded (`.img-in`); their tile
+ * already has its final size, so nothing on the page moves. The ref covers
+ * images that were already in the phone's cache before React saw them.
+ */
+const onImgLoad = (e: React.SyntheticEvent<HTMLImageElement>) => e.currentTarget.classList.add("is-loaded");
+const markLoaded = (el: HTMLImageElement | null) => {
+  if (el?.complete && el.naturalWidth) el.classList.add("is-loaded");
+};
+
 export function PhotoGrid({ photos, onOpen, hasMore, onMore }: { photos: Photo[]; onOpen: (i: number) => void; hasMore: boolean; onMore: () => void }) {
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -97,10 +110,10 @@ export function PhotoGrid({ photos, onOpen, hasMore, onMore }: { photos: Photo[]
     <>
       <div className="grid grid-cols-3 gap-1">
         {photos.map((p, i) => (
-          <button key={p.id} onClick={() => onOpen(i)} className="fade relative aspect-square overflow-hidden rounded-md bg-surface-2" style={{ "--i": Math.min(i, 12) } as React.CSSProperties}>
+          <button key={p.id} data-pid={p.id} onClick={() => onOpen(i)} className="tap fade relative aspect-square overflow-hidden rounded-md bg-surface-2" style={{ "--i": Math.min(i, 12) } as React.CSSProperties}>
             {p.thumbUrl && (
               // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived storage URLs
-              <img src={p.thumbUrl} alt={`Photo by ${p.uploaderName}`} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+              <img ref={markLoaded} onLoad={onImgLoad} src={p.thumbUrl} alt={`Photo by ${p.uploaderName}`} loading="lazy" decoding="async" className="img-in h-full w-full object-cover" />
             )}
             {(p.hidden || p.status === "pending") && (
               <span className="absolute left-1 top-1 rounded-full bg-bg-deeper/75 px-2 py-0.5 text-[10px] text-primary-ink">{p.hidden ? "Hidden" : "Processing"}</span>
@@ -122,9 +135,9 @@ export function PhotoStrip({ functionId }: { functionId: string }) {
   return (
     <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4">
       {items.slice(0, 12).map((p) => (
-        <Link key={p.id} href={`/w/${b.wedding.id}/gallery?f=${functionId}`} className="h-24 w-24 flex-none overflow-hidden rounded-xl bg-surface-2">
+        <Link key={p.id} href={`/w/${b.wedding.id}/gallery?f=${functionId}`} className="tap h-24 w-24 flex-none overflow-hidden rounded-xl bg-surface-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {p.thumbUrl && <img src={p.thumbUrl} alt="" loading="lazy" className="h-full w-full object-cover" />}
+          {p.thumbUrl && <img ref={markLoaded} onLoad={onImgLoad} src={p.thumbUrl} alt="" loading="lazy" className="img-in h-full w-full object-cover" />}
         </Link>
       ))}
     </div>
@@ -153,20 +166,155 @@ export function Lightbox({
   const { confirm, node } = useConfirm();
   const [moveOpen, setMoveOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const touch = useRef<number | null>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const zoomer = useRef<HTMLDivElement>(null);
+  const shade = useRef<HTMLDivElement>(null);
+  const chrome = useRef<HTMLDivElement[]>([]);
+  const drag = useRef<{ x: number; y: number; dx: number; dy: number; axis: "x" | "y" | null } | null>(null);
+  const busyMove = useRef(false);
+  const closing = useRef(false);
   const p = photos[index];
   const fn = b.functions.find((f) => f.id === p?.functionId);
   const mod = can(b.me, "photos");
 
+  /** Where the photo sits in the stage, as a transform that puts it over its grid thumbnail. */
+  const overThumb = useCallback((photo: Photo) => {
+    const s = stage.current;
+    const el = document.querySelector<HTMLElement>(`[data-pid="${CSS.escape(photo.id)}"]`);
+    if (!s || !el) return null;
+    const r = el.getBoundingClientRect();
+    const S = s.getBoundingClientRect();
+    if (!r.width || !S.width || r.bottom < S.top || r.top > S.bottom) return null;
+    // The photo is shown "contain" in the middle of the stage; work out its box.
+    const a = photo.width && photo.height ? photo.width / photo.height : 1;
+    const w = Math.min(S.width, S.height * a);
+    const h = w / a;
+    const sc = Math.max(r.width / w, r.height / h);
+    // Translate in % of the stage so it stays right inside the zoomed laptop frame.
+    const tx = ((r.left + r.width / 2 - (S.left + S.width / 2)) / S.width) * 100;
+    const ty = ((r.top + r.height / 2 - (S.top + S.height / 2)) / S.height) * 100;
+    return `translate(${tx}%, ${ty}%) scale(${sc})`;
+  }, []);
+
+  // Opening: the photo grows out of its thumbnail while the dark backdrop fades in.
+  useLayoutEffect(() => {
+    if (reducedMotion()) return;
+    const from = p ? overThumb(p) : null;
+    shade.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
+    chrome.current.forEach((c) => c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 80, easing: "ease-out", fill: "backwards" }));
+    zoomer.current?.animate(
+      from ? [{ transform: from, opacity: 0.6 }, { transform: "none", opacity: 1 }] : [{ transform: "scale(0.94)", opacity: 0 }, { transform: "none", opacity: 1 }],
+      { duration: from ? 340 : 240, easing: EASE },
+    );
+    // Only on opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A new photo is in the middle: put the strip back to rest before the screen paints.
+  useLayoutEffect(() => {
+    const t = track.current;
+    if (!t) return;
+    t.style.transition = "none";
+    t.style.transform = "";
+    if (shade.current) shade.current.style.opacity = "";
+    busyMove.current = false;
+  }, [index]);
+
+  const close = useCallback(() => {
+    if (closing.current) return;
+    closing.current = true;
+    if (reducedMotion() || !p) return onClose();
+    const to = overThumb(p);
+    const t = track.current;
+    const z = zoomer.current;
+    const opts = { duration: to ? 280 : 200, easing: EASE, fill: "forwards" as const };
+    // Keep whatever a swipe-down left on the strip, and carry on from there.
+    const start = t?.style.transform || "none";
+    if (t) t.style.transition = "none";
+    chrome.current.forEach((c) => c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: "forwards" }));
+    shade.current?.animate([{ opacity: Number(shade.current.style.opacity || 1) }, { opacity: 0 }], opts);
+    t?.animate([{ transform: start }, { transform: "none" }], opts);
+    const anim = z?.animate(to ? [{ transform: "none" }, { transform: to, opacity: 0.85 }] : [{ transform: "none", opacity: 1 }, { transform: "scale(0.92)", opacity: 0 }], opts);
+    if (anim) anim.onfinish = () => onClose();
+    else onClose();
+  }, [p, overThumb, onClose]);
+
+  /** Slide to the next (+1) or previous (-1) photo, or spring back (0). */
+  const settle = useCallback(
+    (dir: -1 | 0 | 1) => {
+      const t = track.current;
+      const target = index + dir;
+      if (!t || busyMove.current) return;
+      if (dir !== 0 && (target < 0 || target >= photos.length)) dir = 0;
+      if (reducedMotion() && dir !== 0) return onIndex(target);
+      busyMove.current = dir !== 0;
+      t.style.transition = `transform ${dir ? 300 : 260}ms ${EASE}`;
+      t.style.transform = dir ? `translate3d(${-dir * 100}%, 0, 0)` : "";
+      if (shade.current) shade.current.style.opacity = "";
+      if (!dir) return;
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        t.removeEventListener("transitionend", finish);
+        onIndex(target);
+      };
+      t.addEventListener("transitionend", finish);
+      setTimeout(finish, 360); // in case transitionend never fires
+    },
+    [index, photos.length, onIndex],
+  );
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowRight") onIndex(Math.min(photos.length - 1, index + 1));
-      if (e.key === "ArrowLeft") onIndex(Math.max(0, index - 1));
-      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowRight") settle(1);
+      if (e.key === "ArrowLeft") settle(-1);
+      if (e.key === "Escape") close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [index, photos.length, onIndex, onClose]);
+  }, [settle, close]);
+
+  // Swipe: the photo follows the finger. Sideways changes photo, down closes.
+  const onTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length > 1) {
+      // Two fingers: a pinch to zoom, not a swipe.
+      if (drag.current) settle(0);
+      drag.current = null;
+      return;
+    }
+    if (busyMove.current || closing.current) return;
+    drag.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, dy: 0, axis: null };
+    if (track.current) track.current.style.transition = "none";
+  };
+  const onTouchMove = (e: React.TouchEvent) => {
+    const d = drag.current;
+    const t = track.current;
+    const s = stage.current;
+    if (!d || !t || !s) return;
+    // Screen pixels to the app's own pixels (the laptop frame is zoomed).
+    const k = s.getBoundingClientRect().width / (s.offsetWidth || 1) || 1;
+    d.dx = (e.touches[0].clientX - d.x) / k;
+    d.dy = (e.touches[0].clientY - d.y) / k;
+    if (!d.axis && Math.hypot(d.dx, d.dy) > 8) d.axis = Math.abs(d.dx) > Math.abs(d.dy) ? "x" : "y";
+    if (d.axis === "x") {
+      const edge = (d.dx > 0 && index === 0) || (d.dx < 0 && index === photos.length - 1);
+      t.style.transform = `translate3d(${edge ? d.dx * 0.3 : d.dx}px, 0, 0)`;
+    } else if (d.axis === "y" && d.dy > 0) {
+      t.style.transform = `translate3d(0, ${d.dy}px, 0) scale(${Math.max(0.8, 1 - d.dy / 1200)})`;
+      if (shade.current) shade.current.style.opacity = String(Math.max(0.25, 1 - d.dy / 380));
+    }
+  };
+  const onTouchEnd = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d || !d.axis) return;
+    const w = stage.current?.offsetWidth ?? 360;
+    if (d.axis === "x") settle(d.dx < -Math.min(70, w * 0.18) ? 1 : d.dx > Math.min(70, w * 0.18) ? -1 : 0);
+    else if (d.dy > 110) close();
+    else settle(0);
+  };
 
   if (!p) return null;
 
@@ -206,32 +354,38 @@ export function Lightbox({
   }
 
   return (
-    <div className="fixed inset-0 z-[55] flex flex-col bg-[#0d0205]" role="dialog" aria-label="Photo">
-      <div className="safe-top flex items-center justify-between px-3 pb-2 text-primary-ink">
-        <button onClick={onClose} aria-label="Close" className="grid h-11 w-11 place-items-center rounded-full bg-white/10"><IconX className="h-5 w-5" /></button>
+    <div className="fixed inset-0 z-[55] flex flex-col" role="dialog" aria-label="Photo">
+      <div ref={shade} className="absolute inset-0 bg-[#0d0205]" aria-hidden="true" />
+      <div ref={(el) => { if (el) chrome.current[0] = el; }} className="safe-top relative z-10 flex items-center justify-between px-3 pb-2 text-primary-ink">
+        <button onClick={close} aria-label="Close" className="tap grid h-11 w-11 place-items-center rounded-full bg-white/10"><IconX className="h-5 w-5" /></button>
         <div className="min-w-0 px-2 text-center">
           <p className="truncate font-display text-lg">{fn?.name}</p>
           <p className="text-xs text-primary-ink/60">by {p.mine ? "you" : p.uploaderName} · {relative(p.createdAt)}</p>
         </div>
-        <span className="w-11 text-right text-xs text-primary-ink/60">{index + 1}/{photos.length}</span>
+        <span className="w-11 text-right text-xs tabular-nums text-primary-ink/60">{index + 1}/{photos.length}</span>
       </div>
-      <div
-        className="relative flex flex-1 items-center justify-center overflow-hidden"
-        onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
-        onTouchEnd={(e) => {
-          if (touch.current === null) return;
-          const dx = e.changedTouches[0].clientX - touch.current;
-          if (dx < -50) onIndex(Math.min(photos.length - 1, index + 1));
-          if (dx > 50) onIndex(Math.max(0, index - 1));
-          touch.current = null;
-        }}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img key={p.id} src={p.fullUrl ?? p.thumbUrl ?? ""} alt={`Photo by ${p.uploaderName}`} className="scale-in max-h-full max-w-full object-contain" />
-        {index > 0 && <button aria-label="Previous" onClick={() => onIndex(index - 1)} className="absolute left-2 hidden h-11 w-11 place-items-center rounded-full bg-white/10 text-white sm:grid"><IconChevronLeft className="h-6 w-6" /></button>}
-        {index < photos.length - 1 && <button aria-label="Next" onClick={() => onIndex(index + 1)} className="absolute right-2 hidden h-11 w-11 place-items-center rounded-full bg-white/10 text-white sm:grid"><IconChevronRight className="h-6 w-6" /></button>}
+      <div ref={stage} className="relative flex-1 overflow-hidden [touch-action:pinch-zoom]" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}>
+        <div ref={track} className="absolute inset-0 will-change-transform">
+          {[-1, 0, 1].map((off) => {
+            const q = photos[index + off];
+            if (!q) return null;
+            return (
+              <div key={q.id} className="absolute inset-0" style={{ transform: `translate3d(${off * 100}%, 0, 0)` }} aria-hidden={off !== 0}>
+                <div ref={off === 0 ? zoomer : undefined} className="absolute inset-0">
+                  {/* The small copy is already on the phone: show it at once, the full photo fades in over it. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {q.thumbUrl && q.fullUrl && <img src={q.thumbUrl} alt="" draggable={false} className="absolute inset-0 h-full w-full select-none object-contain" />}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img ref={markLoaded} onLoad={onImgLoad} src={q.fullUrl ?? q.thumbUrl ?? ""} alt={`Photo by ${q.uploaderName}`} draggable={false} className="lb-img absolute inset-0 h-full w-full select-none object-contain" />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        {index > 0 && <button aria-label="Previous" onClick={() => settle(-1)} className="absolute left-2 top-1/2 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-white sm:grid"><IconChevronLeft className="h-6 w-6" /></button>}
+        {index < photos.length - 1 && <button aria-label="Next" onClick={() => settle(1)} className="absolute right-2 top-1/2 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-white sm:grid"><IconChevronRight className="h-6 w-6" /></button>}
       </div>
-      <div className="safe-bottom flex justify-around px-2 pt-3 text-primary-ink">
+      <div ref={(el) => { if (el) chrome.current[1] = el; }} className="safe-bottom relative z-10 flex justify-around px-2 pt-3 text-primary-ink">
         <Action icon={typeof navigator !== "undefined" && "share" in navigator ? IconShare : IconDownload} label={tr("Save")} onClick={() => void download()} />
         {!p.mine && <Action icon={IconFlag} label={tr("Report")} disabled={busy} onClick={async () => {
           if (await confirm({ title: tr("Report this photo?"), body: tr("The family will review it. It stays private to the wedding."), action: tr("Report") })) {
@@ -277,7 +431,7 @@ export function Lightbox({
 
 function Action({ icon: Icon, label, onClick, disabled }: { icon: (p: { className?: string }) => React.ReactElement; label: string; onClick: () => void; disabled?: boolean }) {
   return (
-    <button onClick={onClick} disabled={disabled} className="flex min-w-[64px] flex-col items-center gap-1 rounded-2xl px-2 py-1.5 disabled:opacity-40">
+    <button onClick={onClick} disabled={disabled} className="tap flex min-w-[64px] flex-col items-center gap-1 rounded-2xl px-2 py-1.5 disabled:opacity-40">
       <Icon className="h-6 w-6" />
       <span className="text-xs">{label}</span>
     </button>
