@@ -21,6 +21,8 @@ const today = ist(now).slice(0, 10);
 const ownerCtx = await browser.newContext({ ...devices["Pixel 7"] });
 const o = await ownerCtx.newPage();
 await o.goto(base + "/start");
+// First visit to the website asks which look to use.
+await o.getByRole("button", { name: "Choose Royal" }).click();
 await o.getByLabel("Your full name").fill("Dr Asha Sharma");
 await o.getByLabel("Email").fill(`qa-${Date.now()}@example.com`);
 await o.getByLabel("Mobile number").fill("98765 43210");
