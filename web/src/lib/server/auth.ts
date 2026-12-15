@@ -43,6 +43,9 @@ export async function signOut() {
 let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 const localKey = () => new TextEncoder().encode(env.localSecret());
 
+/** Why the last local verification failed (error code only, never the token). */
+let lastVerifyError = "";
+
 async function verify(token: string): Promise<JWTPayload | null> {
   try {
     if (backend() === "local") return (await jwtVerify(token, localKey())).payload;
@@ -56,6 +59,31 @@ async function verify(token: string): Promise<JWTPayload | null> {
     }
     jwks ??= createRemoteJWKSet(new URL(`${env.supabaseUrl()}/auth/v1/.well-known/jwks.json`));
     return (await jwtVerify(token, jwks)).payload;
+  } catch (e) {
+    lastVerifyError = String((e as { code?: string; name?: string })?.code ?? (e as Error)?.name ?? "unknown");
+    if (backend() === "local") return null;
+    return verifyWithSupabase(token);
+  }
+}
+
+/**
+ * Last resort when checking the signature here fails (e.g. the signing keys
+ * could not be fetched): ask Supabase itself whether this token is valid. The
+ * answer is authoritative; the claims are then read from the token.
+ */
+async function verifyWithSupabase(token: string): Promise<JWTPayload | null> {
+  try {
+    const res = await fetch(`${env.supabaseUrl()}/auth/v1/user`, {
+      headers: { apikey: env.supabaseAnonKey(), authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const user = (await res.json()) as { id?: string };
+    const part = token.split(".")[1];
+    if (!user.id || !part) return null;
+    const claims = JSON.parse(Buffer.from(part, "base64url").toString("utf8")) as JWTPayload;
+    if (claims.sub !== user.id || (claims.exp ?? 0) * 1000 < Date.now()) return null;
+    return claims;
   } catch {
     return null;
   }
@@ -181,7 +209,7 @@ export async function sendOtp(target: OtpTarget, redirectTo?: string) {
 /** Sign in with tokens from an email link (verified here before use). */
 export async function adoptTokens(access_token: string, refresh_token: string): Promise<Session> {
   const p = await verify(access_token);
-  if (!p) throw new AuthError("Token has expired or is invalid");
+  if (!p) throw new AuthError(`Token has expired or is invalid${lastVerifyError ? ` (${lastVerifyError})` : ""}`);
   await setTokens({ access_token, refresh_token });
   return toSession(p);
 }

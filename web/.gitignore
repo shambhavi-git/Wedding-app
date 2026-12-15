@@ -48,3 +48,6 @@ next-env.d.ts
 /.data
 /e2e-shots
 /server.log
+
+.vercel
+.env*
