@@ -38,6 +38,11 @@ watch(o, "owner");
 
 step("landing");
 await o.goto(base);
+// First visit: the website asks for a look once.
+await o.getByRole("dialog", { name: "Choose your look" }).waitFor({ timeout: 10000 });
+await shot(o, "01-look-chooser");
+await o.getByRole("button", { name: "Choose Royal" }).click();
+await o.getByRole("dialog", { name: "Choose your look" }).waitFor({ state: "detached" });
 await shot(o, "01-landing-phone");
 await shot(o, "01-landing-phone-full", true);
 
