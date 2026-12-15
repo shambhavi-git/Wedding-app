@@ -49,6 +49,8 @@ function Home() {
     { done: (s?.co_hosts ?? 0) > 0, title: "Co-owners", sub: "Family who'll help you curate", href: `${base}/team`, icon: IconCrown, optional: true },
   ];
   const doneCount = steps.filter((x) => x.done).length;
+  // The single next thing to do: the first unfinished step that isn't optional.
+  const next = steps.find((x) => !x.done && !("optional" in x && x.optional));
 
   return (
     <main className="page space-y-4 px-4 pt-4">
@@ -124,12 +126,16 @@ function Home() {
         <ul className="mt-2 divide-y divide-line-soft">
           {steps.map((st) => (
             <li key={st.title}>
-              <Link href={st.href} className="flex items-center gap-3 px-5 py-3.5 active:bg-gold-pale/30">
-                <span className={`grid h-9 w-9 flex-none place-items-center rounded-full ${st.done ? "bg-success text-white" : "bg-gold-pale/70 text-primary ring-1 ring-line-soft"}`}>
+              <Link href={st.href} className={`flex items-center gap-3 px-5 py-3.5 active:bg-gold-pale/30 ${st === next ? "bg-gold-pale/40" : ""}`}>
+                <span className={`grid h-9 w-9 flex-none place-items-center rounded-full ${st.done ? "bg-success text-white" : st === next ? "bg-primary text-gold-light" : "bg-gold-pale/70 text-primary ring-1 ring-line-soft"}`}>
                   {st.done ? <IconCheck className="h-4 w-4" /> : <st.icon className="h-4 w-4" />}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[16px] font-medium text-ink">{st.title}{"optional" in st && st.optional ? <span className="ml-1.5 text-xs text-ink-faint">optional</span> : null}</span>
+                  <span className="block text-[16px] font-medium text-ink">
+                    {st.title}
+                    {st === next && <span className="ml-1.5 rounded-full bg-primary px-2 py-0.5 align-middle text-[11px] font-semibold text-gold-light">Next</span>}
+                    {"optional" in st && st.optional ? <span className="ml-1.5 text-xs text-ink-faint">optional</span> : null}
+                  </span>
                   <span className="block truncate text-sm text-ink-soft">{st.sub}</span>
                 </span>
                 <IconChevronRight className="h-5 w-5 text-gold" />

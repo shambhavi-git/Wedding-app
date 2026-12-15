@@ -29,12 +29,14 @@ export async function GET(req: Request) {
       );
       const invites = await tx.query<{ k: string }>("select file_key as k from public.parse_jobs where wedding_id = $1", [id]);
       const couple = await tx.query<{ k: string }>("select storage_key as k from public.couple_photos where wedding_id = $1", [id]);
-      return [...media, ...invites, ...couple].map((r) => r.k).filter(Boolean);
+      const story = await tx.query<{ k: string }>("select storage_key as k from public.story_photos where wedding_id = $1", [id]);
+      return [...media, ...invites, ...couple, ...story].map((r) => r.k).filter(Boolean);
     });
     await deleteObjects(keys);
     await asService(async (tx) => {
       await tx.query("delete from public.media where wedding_id = $1", [id]);
       await tx.query("delete from public.couple_photos where wedding_id = $1", [id]);
+      await tx.query("delete from public.story_photos where wedding_id = $1", [id]);
       await tx.query("update public.weddings set status = 'archived' where id = $1", [id]);
       await tx.query(
         "insert into public.audit_log (wedding_id, actor_id, action, target) values ($1, null, 'gallery.closed', $2)",

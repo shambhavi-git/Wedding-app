@@ -5,6 +5,7 @@ import { api } from "@/lib/client/api";
 import { useBundle } from "@/lib/client/wedding";
 import { packById } from "@/lib/packs";
 import { RowLink } from "@/components/ui/kit";
+import { IconGames } from "@/components/games/shared";
 import { IconActivity, IconChat, IconChevronRight, IconCrown, IconEdit, IconEye, IconGift, IconHash, IconImage, IconLetter, IconLock, IconLogout, IconRupee, IconShare, IconToggle, IconCard } from "@/components/motifs/Icons";
 
 export default function More() {
@@ -32,6 +33,7 @@ export default function More() {
           <RowLink href={`${base}/blessings`} icon={<IconLetter className="h-5 w-5" />} title="Blessings" subtitle="Notes from guests - only you read them" right={!has("blessings") ? lockFor("blessings") : b.blessingsUnread ? <span className="rounded-full bg-primary px-2 py-0.5 text-xs text-gold-light">{b.blessingsUnread} new</span> : chev} />
         )}
         <RowLink href={has("chat") ? `/w/${b.wedding.id}/chat` : `${base}/billing`} icon={<IconChat className="h-5 w-5" />} title="Chat" subtitle="Announcements, admins and groups" right={has("chat") ? chev : lockFor("chat")} />
+        <RowLink href={`${base}/games`} icon={<IconGames className="h-5 w-5" />} title="Couple quiz & games" subtitle="Who is more kharcheela? Fun questions for guests" right={has("games") ? chev : lockFor("games")} />
         <RowLink href={`${base}/sections`} icon={<IconToggle className="h-5 w-5" />} title="App sections" subtitle="Choose what guests see" right={chev} />
         <RowLink href={`${base}/shagun`} icon={<IconGift className="h-5 w-5" />} title="Shagun" subtitle="UPI ID and the couple's dreams" right={chev} />
         <RowLink href={`${base}/invite`} icon={<IconCard className="h-5 w-5" />} title="Read my invite" subtitle="Fill the itinerary from your card" right={chev} />

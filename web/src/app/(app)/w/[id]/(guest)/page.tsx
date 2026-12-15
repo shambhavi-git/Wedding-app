@@ -16,11 +16,12 @@ import { StoryHero } from "@/components/app/StoryHero";
 import { BlessingCard } from "@/components/app/Blessings";
 import { AdminInviteBanner } from "@/components/app/AdminInviteBanner";
 import { Countdown } from "@/components/ui/kit";
+import { IconGames } from "@/components/games/shared";
 import { ArchFrame, CornerFlourish, LotusDivider, MarigoldToran } from "@/components/motifs/Ornaments";
 import { Bouquet, FloralCorner, FloralSwag } from "@/components/motifs/Blossom";
 import { Mandala } from "@/components/motifs/Mandala";
 import { Namaste } from "@/components/motifs/Namaste";
-import { IconCalendar, IconChat, IconChevronRight, IconClock, IconGallery, IconGift, IconMenu, IconPin, IconPlus, IconShirt } from "@/components/motifs/Icons";
+import { IconCalendar, IconChat, IconChevronRight, IconClock, IconGallery, IconGift, IconHeart, IconMenu, IconPin, IconPlus, IconShirt } from "@/components/motifs/Icons";
 
 export default function GuestHome() {
   const b = useBundle();
@@ -48,7 +49,9 @@ export default function GuestHome() {
     { href: `${base}/itinerary#menus`, label: t("Menus"), sub: t("Every meal"), icon: IconMenu, show: sectionLive(b, "menus") && b.menus.length > 0 },
     { href: `${base}/gallery`, label: t("Gallery"), sub: t("Live photos"), icon: IconGallery, show: sectionLive(b, "gallery") },
     { href: `${base}/shagun`, label: t("Shagun"), sub: t("Bless the couple"), icon: IconGift, show: sectionLive(b, "shagun") && Boolean(b.shagun) },
+    { href: `${base}/story`, label: t("Our story"), sub: t("How it all began"), icon: IconHeart, show: sectionLive(b, "couple_story") && ((b.storyChapters ?? 0) > 0 || b.couplePhotos.length > 0) },
     { href: `${base}/chat`, label: t("Chat"), sub: t("Announcements & groups"), icon: IconChat, show: sectionLive(b, "chat") },
+    { href: `${base}/games`, label: t("Games"), sub: t("Couple quiz"), icon: IconGames, show: sectionLive(b, "games") },
   ].filter((t) => t.show);
   const story = sectionLive(b, "couple_story") && b.couplePhotos.length > 0;
 
@@ -66,7 +69,7 @@ export default function GuestHome() {
       </header>
 
       {story ? (
-        <StoryHero photos={b.couplePhotos} one={w.couple_one ?? ""} two={w.couple_two ?? ""} dates={weddingDates(w.starts_on, w.ends_on)} city={w.city} />
+        <StoryHero photos={b.couplePhotos} one={w.couple_one ?? ""} two={w.couple_two ?? ""} dates={weddingDates(w.starts_on, w.ends_on)} city={w.city} storyHref={(b.storyChapters ?? 0) > 0 ? `${base}/story` : undefined} />
       ) : (
       <section className="relative mx-auto mt-3 flex h-[400px] max-w-[330px] flex-col items-center justify-center px-8 text-center">
         <ArchFrame animate className="absolute inset-0 h-full w-full text-gold" />
