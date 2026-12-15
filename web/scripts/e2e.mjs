@@ -57,15 +57,6 @@ await o.getByLabel("Your code").fill("123456");
 await shot(o, "03-start-code");
 await o.getByRole("button", { name: "Continue" }).click();
 
-step("couple");
-await o.getByLabel("First name").fill("Asha");
-await o.getByLabel("Second name").fill("Vikram");
-await o.getByLabel("First day").fill(today);
-await o.getByLabel("Last day").fill(today);
-await o.getByLabel("City").fill("Udaipur");
-await shot(o, "04-start-couple");
-await o.getByRole("button", { name: "Continue" }).click();
-
 step("pack + pay");
 await o.getByRole("radio", { name: /Utsav/ }).click();
 await shot(o, "05-start-pack");
@@ -73,6 +64,15 @@ await o.getByRole("button", { name: /Continue ·/ }).click();
 await shot(o, "06-start-review");
 await o.getByRole("button", { name: /^Pay ₹/ }).click();
 await o.getByRole("button", { name: "Complete test payment" }).click();
+
+step("couple (after payment)");
+await o.getByLabel("First name").fill("Asha");
+await o.getByLabel("Second name").fill("Vikram");
+await o.getByLabel("First day").fill(today);
+await o.getByLabel("Last day").fill(today);
+await o.getByLabel("City").fill("Udaipur");
+await shot(o, "04-start-couple");
+await o.getByRole("button", { name: "Open my app" }).click();
 await o.waitForTimeout(1200);
 await shot(o, "07-celebration");
 await o.getByRole("button", { name: "Open my cockpit" }).click();

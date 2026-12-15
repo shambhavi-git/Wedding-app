@@ -13,14 +13,14 @@ import { readDeviceLook, themeOfLook } from "@/lib/client/look";
 import { weddingDates } from "@/lib/client/format";
 import { SignInForm } from "@/components/shared/SignInForm";
 import { HeaderLookSwitch } from "@/components/site/LookChooser";
-import { Field, Monogram, PetalBurst, Sheet, Spinner } from "@/components/ui/kit";
+import { Field, Monogram, PetalBurst, QR, Sheet, Spinner } from "@/components/ui/kit";
 import { MarigoldToran, LotusDivider } from "@/components/motifs/Ornaments";
 import { FloralSwag } from "@/components/motifs/Blossom";
 import { IconCheck, IconChevronLeft, IconLock } from "@/components/motifs/Icons";
 
 type Me = { user: { id: string; isAnonymous: boolean; email: string | null; phone: string | null; profile: { full_name: string; email: string | null; phone: string | null } | null } | null; weddings: { id: string; role: string; status: string }[] };
 
-const STEPS = ["You", "The couple", "Your pack", "Payment"] as const;
+const STEPS = ["You", "Your pack", "Payment", "The couple"] as const;
 const SAVE = "jh:start";
 
 type Draft = { coupleOne: string; coupleTwo: string; startsOn: string; endsOn: string; city: string; packId: PackId; extra: number; photos: number; weddingId?: string };
@@ -36,6 +36,7 @@ export function StartFlow() {
   const [demoOrder, setDemoOrder] = useState<{ orderId: string; amountPaise: number } | null>(null);
   const [upiOrder, setUpiOrder] = useState<UpiOrder | null>(null);
   const [done, setDone] = useState(false);
+  const [paid, setPaid] = useState(false);
 
   // Restore progress and who's signed in.
   useEffect(() => {
@@ -49,7 +50,13 @@ export function StartFlow() {
       .then((m) => {
         setMe(m);
         const host = m.user && !m.user.isAnonymous;
-        setStep(host ? (saved.weddingId ? 2 : 1) : 0);
+        const mine = saved.weddingId ? m.weddings.find((w) => w.id === saved.weddingId) : undefined;
+        if (saved.weddingId && !mine) setDraft((d) => ({ ...d, weddingId: undefined }));
+        // Signed in: pick the pack. Already paid but names not filled in: straight to the couple's details.
+        if (host && mine && mine.status !== "draft") {
+          setPaid(true);
+          setStep(3);
+        } else setStep(host ? 1 : 0);
       })
       .catch(() => setMe({ user: null, weddings: [] }));
   }, [params]);
@@ -72,35 +79,35 @@ export function StartFlow() {
     setStep(1);
   }
 
-  async function createWedding() {
+  /** Payment needs a wedding record, so make it (with stand-in names) when the host goes to pay. */
+  async function ensureWedding(): Promise<string> {
+    if (draft.weddingId) return draft.weddingId;
+    const r = await api<{ id: string }>("/api/weddings", {
+      body: { coupleOne: "Bride", coupleTwo: "Groom", displayName: me?.user?.profile?.full_name?.split(" ")[0] || "Host" },
+    });
+    set({ weddingId: r.id });
+    const theme = themeOfLook(readDeviceLook() ?? "royal");
+    if (theme === "blossom") await api(`/api/w/${r.id}`, { method: "PATCH", body: { theme } }).catch(() => {});
+    return r.id;
+  }
+
+  /** Last step: the couple's names and dates go onto the wedding. */
+  async function saveCouple() {
     setError(null);
     if (!draft.coupleOne.trim() || !draft.coupleTwo.trim()) return setError("Please enter both names.");
     if (draft.endsOn && draft.startsOn && draft.endsOn < draft.startsOn) return setError("The last day can't be before the first.");
     setBusy(true);
-    // The wedding wears the look chosen on this website (the couple can change it later in the cockpit).
-    const theme = themeOfLook(readDeviceLook() ?? "royal");
     try {
-      if (draft.weddingId) {
-        await api(`/api/w/${draft.weddingId}`, {
-          method: "PATCH",
-          body: { coupleOne: draft.coupleOne, coupleTwo: draft.coupleTwo, city: draft.city || null, startsOn: draft.startsOn || null, endsOn: draft.endsOn || draft.startsOn || null, theme },
-        });
-      } else {
-        const r = await api<{ id: string }>("/api/weddings", {
-          body: {
-            coupleOne: draft.coupleOne,
-            coupleTwo: draft.coupleTwo,
-            displayName: me?.user?.profile?.full_name?.split(" ")[0] ?? draft.coupleOne,
-            startsOn: draft.startsOn,
-            endsOn: draft.endsOn || draft.startsOn,
-            city: draft.city,
-          },
-        });
-        set({ weddingId: r.id });
-        // New weddings start royal; carry over Blossom if that's the look chosen here.
-        if (theme === "blossom") await api(`/api/w/${r.id}`, { method: "PATCH", body: { theme } }).catch(() => {});
-      }
-      setStep(2);
+      const id = await ensureWedding();
+      await api(`/api/w/${id}`, {
+        method: "PATCH",
+        body: { coupleOne: draft.coupleOne.trim(), coupleTwo: draft.coupleTwo.trim(), city: draft.city || null, startsOn: draft.startsOn || null, endsOn: draft.endsOn || draft.startsOn || null },
+      });
+      try {
+        localStorage.removeItem(SAVE);
+      } catch {}
+      if (paid) setDone(true);
+      else router.push(`/w/${id}/admin`);
     } catch (e) {
       setError(friendly(e));
     } finally {
@@ -109,15 +116,15 @@ export function StartFlow() {
   }
 
   async function pay() {
-    if (!draft.weddingId) return;
     setError(null);
     setBusy(true);
     try {
-      const r = await startCheckout(draft.weddingId, draft.packId, guestBlocks, photoBlocks, {
+      const weddingId = await ensureWedding();
+      const r = await startCheckout(weddingId, draft.packId, guestBlocks, photoBlocks, {
         name: me?.user?.profile?.full_name,
         email: me?.user?.profile?.email ?? me?.user?.email,
         phone: me?.user?.profile?.phone,
-        description: `${pack.name} pack - ${draft.coupleOne} & ${draft.coupleTwo}`,
+        description: `${pack.name} pack`,
       });
       if ("demo" in r) setDemoOrder({ orderId: r.demo.orderId, amountPaise: r.demo.amountPaise });
       else if ("upi" in r) setUpiOrder(r.upi);
@@ -130,11 +137,10 @@ export function StartFlow() {
   }
 
   function finish() {
+    // Paid: the app is unlocked. Next, the couple's details.
     setDemoOrder(null);
-    setDone(true);
-    try {
-      localStorage.removeItem(SAVE);
-    } catch {}
+    setPaid(true);
+    setStep(3);
   }
 
   const header = useMemo(
@@ -157,7 +163,7 @@ export function StartFlow() {
   );
 
   if (done && draft.weddingId)
-    return <Celebration a={draft.coupleOne} b={draft.coupleTwo} pack={pack.name} onGo={() => router.push(`/w/${draft.weddingId}/admin?welcome=1`)} />;
+    return <Celebration a={draft.coupleOne} b={draft.coupleTwo} pack={pack.name} weddingId={draft.weddingId} onGo={() => router.push(`/w/${draft.weddingId}/admin?welcome=1`)} />;
 
   return (
     <main className="jaali relative min-h-dvh overflow-hidden px-4 pb-16 sm:px-8">
@@ -165,7 +171,7 @@ export function StartFlow() {
       <FloralSwag className="blossom-only pointer-events-none absolute inset-x-0 -top-2 h-[72px] w-full" />
       <div className="relative mx-auto flex max-w-xl items-center justify-between gap-3 pt-14">
         <div className="flex min-w-0 items-center gap-3">
-          {step >= 2 && (
+          {step >= 1 && step < 3 && (
             <button onClick={() => setStep(step - 1)} aria-label="Back" className="grid h-9 w-9 flex-none place-items-center rounded-full bg-white/10 text-gold-light ring-1 ring-gold-light/45"><IconChevronLeft className="h-4 w-4" /></button>
           )}
           <Link href="/" className="whitespace-nowrap font-royal text-[13px] tracking-[0.36em] text-gold-light sm:text-sm sm:tracking-[0.42em]">{APP_NAME.toUpperCase()}</Link>
@@ -189,24 +195,6 @@ export function StartFlow() {
 
             {step === 1 && (
               <section className="page">
-                <Title k="The couple" t="Whose wedding is it?" s="These names greet every guest when they open the app." />
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="First name">{(id) => <input id={id} className="input" value={draft.coupleOne} onChange={(e) => set({ coupleOne: e.target.value })} placeholder="Asha" autoComplete="off" />}</Field>
-                  <Field label="Second name">{(id) => <input id={id} className="input" value={draft.coupleTwo} onChange={(e) => set({ coupleTwo: e.target.value })} placeholder="Vikram" autoComplete="off" />}</Field>
-                </div>
-                <div className="my-2 flex justify-center"><Monogram a={draft.coupleOne || "A"} b={draft.coupleTwo || "V"} className="h-24 w-24" /></div>
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label="First day">{(id) => <input id={id} className="input" type="date" value={draft.startsOn} onChange={(e) => set({ startsOn: e.target.value, endsOn: draft.endsOn && draft.endsOn >= e.target.value ? draft.endsOn : e.target.value })} />}</Field>
-                  <Field label="Last day">{(id) => <input id={id} className="input" type="date" min={draft.startsOn || undefined} value={draft.endsOn} onChange={(e) => set({ endsOn: e.target.value })} />}</Field>
-                </div>
-                <Field label="City" hint="Optional - e.g. Udaipur">{(id) => <input id={id} className="input" value={draft.city} onChange={(e) => set({ city: e.target.value })} placeholder="Udaipur" />}</Field>
-                {error && <p className="mb-3 text-sm text-danger" role="alert">{error}</p>}
-                <button className="btn btn-primary btn-block" onClick={() => void createWedding()} disabled={busy}>{busy ? "Saving…" : "Continue"}</button>
-              </section>
-            )}
-
-            {step === 2 && (
-              <section className="page">
                 <Title k="Your pack" t="Choose your celebration" s="One payment for the whole wedding, no hidden charges. Upgrade any time - you only pay the difference." />
                 <PackPicker
                   selected={draft.packId}
@@ -216,21 +204,16 @@ export function StartFlow() {
                   extraPhotos={draft.photos ?? 0}
                   setExtraPhotos={(n) => set({ photos: n })}
                 />
-                <button className="btn btn-primary btn-block mt-6" onClick={() => setStep(3)}>Continue · {rupees(total)}</button>
+                <button className="btn btn-primary btn-block mt-6" onClick={() => setStep(2)}>Continue · {rupees(total)}</button>
               </section>
             )}
 
-            {step === 3 && (
+            {step === 2 && (
               <section className="page">
                 <Title k="Almost there" t="Review and pay" s="Your wedding opens to guests the moment payment is confirmed." />
                 <div className="card-royal p-6">
-                  <div className="flex items-center gap-4">
-                    <Monogram a={draft.coupleOne} b={draft.coupleTwo} className="h-16 w-16" />
-                    <div>
-                      <p className="font-display text-2xl font-semibold text-primary">{draft.coupleOne} &amp; {draft.coupleTwo}</p>
-                      <p className="text-sm text-ink-soft">{[draft.city, weddingDates(draft.startsOn, draft.endsOn)].filter(Boolean).join(" · ") || "Dates to be added"}</p>
-                    </div>
-                  </div>
+                  <p className="font-display text-2xl font-semibold text-primary">{pack.name} pack</p>
+                  <p className="text-sm text-ink-soft">Signed in as {me?.user?.profile?.full_name || me?.user?.email || "you"}. You&apos;ll add the couple&apos;s names right after paying.</p>
                   <div className="hairline my-5" />
                   <Line label={`${pack.name} pack · ${pack.guests === null ? "unlimited" : pack.guests} guests · ${pack.photos === null ? "unlimited" : pack.photos} photos`} value={rupees(pack.pricePaise)} />
                   <p className="-mt-1 mb-1 text-right text-xs text-ink-faint">Launch offer · regular <span className="line-through">{rupees(pack.listPricePaise)}</span></p>
@@ -242,11 +225,39 @@ export function StartFlow() {
                 {error && <p className="mt-4 text-sm text-danger" role="alert">{error}</p>}
                 <button className="btn btn-gold btn-block mt-6 text-[17px]" onClick={() => void pay()} disabled={busy}>{busy ? "Opening payment…" : `Pay ${rupees(total)}`}</button>
                 <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-ink-soft"><IconLock className="h-3.5 w-3.5" /> Pay by UPI - Google Pay, PhonePe, Paytm or any bank app</p>
-                <button className="mt-5 w-full text-center text-sm text-primary underline" onClick={() => router.push(`/w/${draft.weddingId}/admin`)}>
+                <button className="mt-5 w-full text-center text-sm text-primary underline" disabled={busy} onClick={async () => {
+                  setBusy(true);
+                  try {
+                    await ensureWedding();
+                    setStep(3);
+                  } catch (e) {
+                    setError(friendly(e));
+                  } finally {
+                    setBusy(false);
+                  }
+                }}>
                   Set everything up first, pay later
                 </button>
               </section>
             )}
+            {step === 3 && (
+              <section className="page">
+                <Title k="The couple" t="Whose wedding is it?" s={paid ? "Payment received - your app is unlocked. These names greet every guest when they open it." : "These names greet every guest when they open the app."} />
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="First name">{(id) => <input id={id} className="input" value={draft.coupleOne} onChange={(e) => set({ coupleOne: e.target.value })} placeholder="Asha" autoComplete="off" />}</Field>
+                  <Field label="Second name">{(id) => <input id={id} className="input" value={draft.coupleTwo} onChange={(e) => set({ coupleTwo: e.target.value })} placeholder="Vikram" autoComplete="off" />}</Field>
+                </div>
+                <div className="my-2 flex justify-center"><Monogram a={draft.coupleOne || "A"} b={draft.coupleTwo || "V"} className="h-24 w-24" /></div>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="First day">{(id) => <input id={id} className="input" type="date" value={draft.startsOn} onChange={(e) => set({ startsOn: e.target.value, endsOn: draft.endsOn && draft.endsOn >= e.target.value ? draft.endsOn : e.target.value })} />}</Field>
+                  <Field label="Last day">{(id) => <input id={id} className="input" type="date" min={draft.startsOn || undefined} value={draft.endsOn} onChange={(e) => set({ endsOn: e.target.value })} />}</Field>
+                </div>
+                <Field label="City" hint="Optional - e.g. Udaipur">{(id) => <input id={id} className="input" value={draft.city} onChange={(e) => set({ city: e.target.value })} placeholder="Udaipur" />}</Field>
+                {error && <p className="mb-3 text-sm text-danger" role="alert">{error}</p>}
+                <button className="btn btn-primary btn-block" onClick={() => void saveCouple()} disabled={busy}>{busy ? "Saving…" : paid ? "Open my app" : "Continue"}</button>
+              </section>
+            )}
+
           </>
         )}
       </div>
@@ -262,10 +273,8 @@ export function StartFlow() {
         onClaimed={() => {
           // Paid by UPI: the wedding stays "setting up" until we confirm the payment.
           setUpiOrder(null);
-          try {
-            localStorage.removeItem(SAVE);
-          } catch {}
-          router.push(`/w/${draft.weddingId}/admin?welcome=1`);
+          setPaid(false);
+          setStep(3);
         }}
       />
       <Sheet open={Boolean(demoOrder)} onClose={() => setDemoOrder(null)} title="Test payment">
@@ -318,9 +327,17 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
   );
 }
 
-function Celebration({ a, b, pack, onGo }: { a: string; b: string; pack: string; onGo: () => void }) {
+function Celebration({ a, b, pack, weddingId, onGo }: { a: string; b: string; pack: string; weddingId?: string; onGo: () => void }) {
+  const [phoneUrl, setPhoneUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!weddingId || !window.matchMedia("(min-width: 980px)").matches) return;
+    // A one-time link that signs this phone in as the host and opens the cockpit.
+    api<{ url: string }>("/api/auth/handoff", { body: { next: `/w/${weddingId}/admin?welcome=1` } })
+      .then((r) => setPhoneUrl(r.url))
+      .catch(() => {});
+  }, [weddingId]);
   return (
-    <main className="jaali relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-6 text-center">
+    <main className="jaali relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-6 py-10 text-center">
       <PetalBurst count={34} />
       <Monogram a={a} b={b} className="scale-in h-40 w-40" light />
       <p className="rise kicker mt-8 !text-gold-light" style={{ "--i": 2 } as React.CSSProperties}>Shubh aarambh</p>
@@ -330,7 +347,13 @@ function Celebration({ a, b, pack, onGo }: { a: string; b: string; pack: string;
       <p className="rise mx-auto mt-4 max-w-sm text-primary-ink/80" style={{ "--i": 4 } as React.CSSProperties}>
         Your {pack} pack is active. Now let&apos;s make it yours - add your functions, menus and venues, then share one link with every guest.
       </p>
-      <button className="rise btn btn-gold mt-10 min-w-[240px]" style={{ "--i": 5 } as React.CSSProperties} onClick={onGo}>
+      {phoneUrl && (
+        <div className="rise mt-8 flex flex-col items-center" style={{ "--i": 5 } as React.CSSProperties}>
+          <div className="rounded-2xl bg-surface p-3 shadow-xl"><QR value={phoneUrl} size={170} /></div>
+          <p className="mt-3 max-w-[260px] text-sm text-gold-light">Scan with your phone to open your app there, already signed in. Works once, for 3 minutes.</p>
+        </div>
+      )}
+      <button className="rise btn btn-gold mt-8 min-w-[240px]" style={{ "--i": 6 } as React.CSSProperties} onClick={onGo}>
         Open my cockpit
       </button>
     </main>
