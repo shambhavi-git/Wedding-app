@@ -117,9 +117,10 @@ function Stepper({ title, sub, value, unit, onChange }: { title: string; sub: st
         <p className="text-sm text-ink-soft">{sub}</p>
       </div>
       <div className="flex items-center gap-2">
-        <button aria-label={`Less ${title.toLowerCase()}`} className="grid h-10 w-10 place-items-center rounded-full bg-surface ring-1 ring-line disabled:opacity-40" disabled={value === 0} onClick={() => onChange(value - 1)}>−</button>
-        <span className="w-14 text-center font-display text-xl">{value ? `+${value * unit}` : "0"}</span>
-        <button aria-label={`More ${title.toLowerCase()}`} className="grid h-10 w-10 place-items-center rounded-full bg-surface ring-1 ring-line disabled:opacity-40" disabled={value >= 10} onClick={() => onChange(value + 1)}>
+        {/* Explicit colours: the stepper sits on light cards inside dark pages, so nothing may inherit. */}
+        <button type="button" aria-label={`Less ${title.toLowerCase()}`} className="grid h-10 w-10 place-items-center rounded-full bg-surface text-xl font-semibold leading-none text-primary ring-2 ring-primary/40 disabled:text-ink-faint disabled:ring-line" disabled={value === 0} onClick={() => onChange(value - 1)}>−</button>
+        <span className="w-14 text-center font-display text-[22px] font-semibold text-ink">{value ? `+${value * unit}` : "0"}</span>
+        <button type="button" aria-label={`More ${title.toLowerCase()}`} className="grid h-10 w-10 place-items-center rounded-full bg-primary text-primary-ink shadow-sm ring-2 ring-primary/40 disabled:bg-surface disabled:text-ink-faint disabled:ring-line" disabled={value >= 10} onClick={() => onChange(value + 1)}>
           <IconPlus className="h-4 w-4" />
         </button>
       </div>

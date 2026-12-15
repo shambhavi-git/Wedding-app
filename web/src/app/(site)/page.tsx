@@ -3,6 +3,8 @@ import { APP_NAME } from "@/lib/brand";
 import { PACKS } from "@/lib/packs";
 import { Mandala } from "@/components/motifs/Mandala";
 import { Namaste } from "@/components/motifs/Namaste";
+import { FloralCorner, FloralSwag } from "@/components/motifs/Blossom";
+import { ProductTour } from "@/components/site/ProductTour";
 import { ArchFrame, CornerFlourish, LotusDivider, MarigoldToran } from "@/components/motifs/Ornaments";
 import {
   IconCalendar, IconCamera, IconCard, IconCheck, IconCrown, IconDownload, IconGallery, IconGift, IconLock,
@@ -39,12 +41,17 @@ export default function Landing() {
     <main className="min-h-dvh bg-bg">
       {/* ------------------------------------------------ hero */}
       <section className="jaali relative overflow-hidden">
-        <MarigoldToran className="pointer-events-none absolute inset-x-0 top-0 aspect-[13/2] w-full opacity-90 sm:hidden" />
-        <nav className="relative mx-auto flex max-w-6xl items-center justify-between px-5 pt-14 sm:px-8">
-          <Link href="/" className="font-royal text-sm tracking-[0.42em] text-gold-light">{APP_NAME.toUpperCase()}</Link>
-          <div className="flex items-center gap-2">
-            <Link href="/signin" className="btn btn-sm btn-ghost-light">Sign in</Link>
-            <Link href="/start" className="btn btn-sm btn-gold hidden sm:inline-flex">Begin your wedding</Link>
+        <MarigoldToran className="royal-only pointer-events-none absolute inset-x-0 top-0 aspect-[13/2] w-full opacity-90 sm:hidden" />
+        <FloralSwag className="blossom-only pointer-events-none absolute inset-x-0 -top-2 h-[72px] w-full sm:h-[96px]" />
+        {/* Phones: the name and a compact Sign in only - the big call to action is in the hero. */}
+        <nav className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 pt-16 sm:px-8 sm:pt-14">
+          <Link href="/" className="whitespace-nowrap font-royal text-[13px] tracking-[0.36em] text-gold-light sm:text-sm sm:tracking-[0.42em]">{APP_NAME.toUpperCase()}</Link>
+          <div className="flex flex-none items-center gap-2">
+            <Link href="/signin" className="btn btn-ghost-light !min-h-[38px] whitespace-nowrap !px-4 !text-[14px]">Sign in</Link>
+            {/* (.btn sets display, so the wrapper does the hiding) */}
+            <span className="hidden sm:inline-flex">
+              <Link href="/start" className="btn btn-sm btn-gold whitespace-nowrap">Begin your wedding</Link>
+            </span>
           </div>
         </nav>
 
@@ -52,14 +59,14 @@ export default function Landing() {
           <div className="text-center lg:text-left">
             <p className="rise kicker !text-gold-light" style={{ "--i": 0 } as React.CSSProperties}>The wedding app for Indian weddings</p>
             <h1 className="rise mt-5 font-display text-[44px] font-semibold leading-[1.02] text-primary-ink sm:text-6xl lg:text-7xl" style={{ "--i": 1 } as React.CSSProperties}>
-              Your wedding, in one <span className="foil italic">royal</span> place.
+              Your wedding, in one <span className="foil royal-inline italic">royal</span><span className="foil blossom-inline italic">beautiful</span> place.
             </h1>
             <p className="rise mx-auto mt-6 max-w-xl text-lg leading-relaxed text-primary-ink/80 lg:mx-0" style={{ "--i": 2 } as React.CSSProperties}>
               One link on WhatsApp gives every guest the itinerary, a menu card for every meal, venue maps, a live photo gallery for each function - and a graceful way to send shagun.
             </p>
             <div className="rise mt-9 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start" style={{ "--i": 3 } as React.CSSProperties}>
-              <Link href="/start" className="btn btn-gold min-w-[230px] text-[17px]">Begin your wedding</Link>
-              <a href="#how" className="btn btn-ghost-light min-w-[200px]">See how it works</a>
+              <Link href="/start" className="btn btn-gold min-w-[240px] !text-[17px]">Begin your wedding</Link>
+              <a href="#tour" className="btn btn-ghost-light min-w-[240px]">Watch it in motion</a>
             </div>
             <p className="rise mt-5 text-sm text-primary-ink/60" style={{ "--i": 4 } as React.CSSProperties}>
               Set everything up free. Pay only when you&apos;re ready to invite guests.
@@ -121,6 +128,13 @@ export default function Landing() {
         <p className="relative mx-auto mt-6 max-w-xl text-primary-ink/70">
           Palace doors open with folded hands and each guest&apos;s own name, every time they return. It feels like being welcomed at the gate - because they are.
         </p>
+      </section>
+
+      {/* ------------------------------------------------ product tour */}
+      <section id="tour" className="relative scroll-mt-4 overflow-hidden px-5 py-20 sm:px-8">
+        <Heading kicker="See it in motion" title="The whole wedding, in one app" />
+        <p className="mx-auto mt-4 max-w-xl text-center text-ink-soft">From the WhatsApp link to the last photo - what your guests see, and how you curate it.</p>
+        <ProductTour />
       </section>
 
       {/* ------------------------------------------------ packs */}
@@ -196,9 +210,9 @@ export default function Landing() {
         <CornerFlourish className="absolute left-4 top-4 h-16 w-16 text-gold-light/50" />
         <CornerFlourish className="absolute right-4 top-4 h-16 w-16 rotate-90 text-gold-light/50" />
         <h2 className="mx-auto max-w-2xl font-display text-5xl font-semibold leading-tight text-primary-ink">
-          Give every guest the <span className="foil italic">royal welcome</span>.
+          Give every guest the <span className="foil royal-inline italic">royal welcome</span><span className="foil blossom-inline italic">warmest welcome</span>.
         </h2>
-        <Link href="/start" className="btn btn-gold mt-10 min-w-[240px] text-[17px]">Begin your wedding</Link>
+        <Link href="/start" className="btn btn-gold mt-10 min-w-[240px] !text-[17px]">Begin your wedding</Link>
         <p className="mt-4 text-sm text-primary-ink/60">Takes about five minutes. Free until you invite guests.</p>
       </section>
 
@@ -232,7 +246,9 @@ function PhonePreview() {
       <div className="absolute -inset-10 rounded-full bg-gold-light/10 blur-3xl" />
       <div className="relative w-[290px] overflow-hidden rounded-[42px] bg-bg shadow-2xl ring-[9px] ring-[#12030a] sm:w-[310px]" style={{ boxShadow: "0 0 0 10px #12030a, 0 0 0 11px rgba(227,192,122,.6), 0 40px 80px -20px rgba(0,0,0,.7)" }}>
         <div className="paper relative px-5 pb-6 pt-10">
-          <MarigoldToran className="pointer-events-none absolute inset-x-0 top-0 aspect-[13/2] w-full" />
+          <MarigoldToran className="royal-only pointer-events-none absolute inset-x-0 top-0 aspect-[13/2] w-full" />
+          <FloralSwag className="blossom-only pointer-events-none absolute inset-x-0 -top-1 h-[64px] w-full" />
+          <FloralCorner className="blossom-only sway pointer-events-none absolute -left-6 bottom-24 h-24 w-24" />
           <Namaste className="mx-auto mt-3 h-10 w-10 text-gold-deep" />
           <p className="text-center font-hindi text-base text-gold-deep">स्वागत है</p>
           <div className="relative mx-auto mt-3 flex h-[210px] w-[200px] flex-col items-center justify-center text-center">

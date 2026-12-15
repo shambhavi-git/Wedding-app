@@ -111,9 +111,13 @@ export function SignInForm({ onDone, collectProfile = true, dark = false }: { on
   }
 
   const label = dark ? "field-label !text-gold-light" : "field-label";
+  // The form sets its own text colour, so it never inherits a light colour from
+  // a dark (maroon/mauve) page around the card it sits on.
+  const tone = dark ? "text-primary-ink" : "text-ink";
   if (step === "code")
     return (
       <form
+        className={tone}
         onSubmit={(e) => {
           e.preventDefault();
           void verify();
@@ -122,12 +126,12 @@ export function SignInForm({ onDone, collectProfile = true, dark = false }: { on
         {!quick && (
         <div className={`mb-5 flex items-start gap-3 rounded-2xl p-4 ${dark ? "bg-white/5 ring-1 ring-gold-light/25" : "bg-gold-pale/50 ring-1 ring-line-soft"}`}>
           <IconMail className={`mt-0.5 h-5 w-5 flex-none ${dark ? "text-gold-light" : "text-gold-deep"}`} />
-          <p className="text-[15px]">
-            We&apos;ve emailed <strong>{email}</strong>. Tap the sign-in link in it - or, if it shows a 6-digit code, type it below. It may take a minute; check Promotions or Spam too.
+          <p className={`min-w-0 text-[15px] leading-relaxed ${dark ? "text-primary-ink/90" : "text-ink"}`}>
+            We&apos;ve emailed <strong className={`break-all font-semibold ${dark ? "text-gold-light" : "text-primary"}`}>{email}</strong>. Tap the sign-in link in it - or, if it shows a 6-digit code, type it below. It may take a minute; check Promotions or Spam too.
           </p>
         </div>
         )}
-        {hint && <p className="mb-3 rounded-xl bg-accent/10 px-3 py-2 text-sm text-accent">{hint}</p>}
+        {hint && <p className={`mb-3 rounded-xl px-3 py-2 text-sm ${dark ? "bg-white/10 text-primary-ink" : "bg-accent/12 text-ink ring-1 ring-accent/25"}`}>{hint}</p>}
         <label className={label} htmlFor="otp">Your code</label>
         <input
           id="otp"
@@ -139,11 +143,11 @@ export function SignInForm({ onDone, collectProfile = true, dark = false }: { on
           onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
           autoFocus
         />
-        {error && <p className="mt-2 text-sm text-danger" role="alert">{error}</p>}
+        {error && <p className={`mt-2 text-sm ${dark ? "text-[#ffb4b4]" : "text-danger"}`} role="alert">{error}</p>}
         <button className="btn btn-primary btn-block mt-5" disabled={busy || code.length !== 6}>
           {busy ? "Checking…" : "Continue"}
         </button>
-        <div className="mt-4 flex justify-between text-sm">
+        <div className="mt-4 flex flex-wrap justify-between gap-x-4 gap-y-2 text-sm">
           <button type="button" className={dark ? "text-gold-light" : "text-primary"} onClick={() => setStep("details")}>
             Change email
           </button>
@@ -156,6 +160,7 @@ export function SignInForm({ onDone, collectProfile = true, dark = false }: { on
 
   return (
     <form
+      className={tone}
       onSubmit={(e) => {
         e.preventDefault();
         void send();
@@ -173,7 +178,7 @@ export function SignInForm({ onDone, collectProfile = true, dark = false }: { on
         <Field label="Mobile number" hint="For your receipt and if we need to reach you on the wedding days.">
           {(id) => (
             <div className="flex gap-2">
-              <span className="input flex !w-auto items-center px-4 text-ink-soft">+91</span>
+              <span className="input flex !w-auto flex-none items-center !px-3.5 text-ink-soft">+91</span>
               <input id={id} className="input" type="tel" inputMode="tel" autoComplete="tel-national" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="98765 43210" />
             </div>
           )}
