@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/client/api";
 import { APP_NAME } from "@/lib/brand";
 import { SignInForm } from "@/components/shared/SignInForm";
+import { HeaderLookSwitch } from "@/components/site/LookChooser";
 import { MarigoldToran, LotusDivider } from "@/components/motifs/Ornaments";
+import { FloralSwag } from "@/components/motifs/Blossom";
 
 type Me = { weddings: { id: string; role: string }[] };
 
@@ -23,11 +25,13 @@ export default function SignIn() {
   }
   return (
     <main className="jaali relative min-h-dvh overflow-hidden px-4 pb-16 sm:px-8">
-      <MarigoldToran className="pointer-events-none absolute inset-x-0 top-0 aspect-[13/2] w-full opacity-80 sm:hidden" />
-      <div className="relative mx-auto max-w-md pt-14">
-        <Link href="/" className="font-royal text-sm tracking-[0.42em] text-gold-light">{APP_NAME.toUpperCase()}</Link>
+      <MarigoldToran className="royal-only pointer-events-none absolute inset-x-0 top-0 aspect-[13/2] w-full opacity-80 sm:hidden" />
+      <FloralSwag className="blossom-only pointer-events-none absolute inset-x-0 -top-2 h-[72px] w-full" />
+      <div className="relative mx-auto flex max-w-md items-center justify-between gap-3 pt-14">
+        <Link href="/" className="whitespace-nowrap font-royal text-[13px] tracking-[0.36em] text-gold-light sm:text-sm sm:tracking-[0.42em]">{APP_NAME.toUpperCase()}</Link>
+        <HeaderLookSwitch />
       </div>
-      <div className="paper scale-in relative mx-auto mt-8 max-w-md rounded-[32px] p-6 shadow-2xl ring-1 ring-gold-light/40 sm:p-9">
+      <div className="paper scale-in relative mx-auto mt-6 max-w-md rounded-[28px] px-5 py-7 text-ink shadow-2xl ring-1 ring-gold-light/40 sm:mt-8 sm:rounded-[32px] sm:p-9">
         <div className="mb-6 text-center">
           <p className="kicker">Welcome back</p>
           <h1 className="title mt-1 text-[36px]">Sign in</h1>

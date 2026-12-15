@@ -9,9 +9,13 @@ import { UpiPaySheet, type UpiOrder } from "@/components/shared/UpiPaySheet";
 import { EXTRA_GUESTS_BLOCK, EXTRA_GUESTS_PRICE_PAISE, EXTRA_PHOTOS_BLOCK, EXTRA_PHOTOS_PRICE_PAISE, packById, rupees, type PackId } from "@/lib/packs";
 import { PackPicker, packTotal } from "@/components/shared/PackPicker";
 import { APP_NAME } from "@/lib/brand";
+import { readDeviceLook, themeOfLook } from "@/lib/client/look";
+import { weddingDates } from "@/lib/client/format";
 import { SignInForm } from "@/components/shared/SignInForm";
+import { HeaderLookSwitch } from "@/components/site/LookChooser";
 import { Field, Monogram, PetalBurst, Sheet, Spinner } from "@/components/ui/kit";
 import { MarigoldToran, LotusDivider } from "@/components/motifs/Ornaments";
+import { FloralSwag } from "@/components/motifs/Blossom";
 import { IconCheck, IconChevronLeft, IconLock } from "@/components/motifs/Icons";
 
 type Me = { user: { id: string; isAnonymous: boolean; email: string | null; phone: string | null; profile: { full_name: string; email: string | null; phone: string | null } | null } | null; weddings: { id: string; role: string; status: string }[] };
@@ -73,11 +77,13 @@ export function StartFlow() {
     if (!draft.coupleOne.trim() || !draft.coupleTwo.trim()) return setError("Please enter both names.");
     if (draft.endsOn && draft.startsOn && draft.endsOn < draft.startsOn) return setError("The last day can't be before the first.");
     setBusy(true);
+    // The wedding wears the look chosen on this website (the couple can change it later in the cockpit).
+    const theme = themeOfLook(readDeviceLook() ?? "royal");
     try {
       if (draft.weddingId) {
         await api(`/api/w/${draft.weddingId}`, {
           method: "PATCH",
-          body: { coupleOne: draft.coupleOne, coupleTwo: draft.coupleTwo, city: draft.city || null, startsOn: draft.startsOn || null, endsOn: draft.endsOn || draft.startsOn || null },
+          body: { coupleOne: draft.coupleOne, coupleTwo: draft.coupleTwo, city: draft.city || null, startsOn: draft.startsOn || null, endsOn: draft.endsOn || draft.startsOn || null, theme },
         });
       } else {
         const r = await api<{ id: string }>("/api/weddings", {
@@ -91,6 +97,8 @@ export function StartFlow() {
           },
         });
         set({ weddingId: r.id });
+        // New weddings start royal; carry over Blossom if that's the look chosen here.
+        if (theme === "blossom") await api(`/api/w/${r.id}`, { method: "PATCH", body: { theme } }).catch(() => {});
       }
       setStep(2);
     } catch (e) {
@@ -153,15 +161,19 @@ export function StartFlow() {
 
   return (
     <main className="jaali relative min-h-dvh overflow-hidden px-4 pb-16 sm:px-8">
-      <MarigoldToran className="pointer-events-none absolute inset-x-0 top-0 aspect-[13/2] w-full opacity-80 sm:hidden" />
-      <div className="relative mx-auto flex max-w-xl items-center justify-between pt-14">
-        <Link href="/" className="font-royal text-sm tracking-[0.42em] text-gold-light">{APP_NAME.toUpperCase()}</Link>
-        {step >= 2 && (
-          <button onClick={() => setStep(step - 1)} className="flex items-center gap-1 text-sm text-gold-light"><IconChevronLeft className="h-4 w-4" /> Back</button>
-        )}
+      <MarigoldToran className="royal-only pointer-events-none absolute inset-x-0 top-0 aspect-[13/2] w-full opacity-80 sm:hidden" />
+      <FloralSwag className="blossom-only pointer-events-none absolute inset-x-0 -top-2 h-[72px] w-full" />
+      <div className="relative mx-auto flex max-w-xl items-center justify-between gap-3 pt-14">
+        <div className="flex min-w-0 items-center gap-3">
+          {step >= 2 && (
+            <button onClick={() => setStep(step - 1)} aria-label="Back" className="grid h-9 w-9 flex-none place-items-center rounded-full bg-white/10 text-gold-light ring-1 ring-gold-light/45"><IconChevronLeft className="h-4 w-4" /></button>
+          )}
+          <Link href="/" className="whitespace-nowrap font-royal text-[13px] tracking-[0.36em] text-gold-light sm:text-sm sm:tracking-[0.42em]">{APP_NAME.toUpperCase()}</Link>
+        </div>
+        <HeaderLookSwitch />
       </div>
 
-      <div className="paper scale-in relative mx-auto mt-8 max-w-xl rounded-[32px] p-6 shadow-2xl ring-1 ring-gold-light/40 sm:p-10">
+      <div className="paper scale-in relative mx-auto mt-6 max-w-xl rounded-[28px] px-4 py-6 text-ink shadow-2xl ring-1 ring-gold-light/40 sm:mt-8 sm:rounded-[32px] sm:p-10">
         {!me ? (
           <div className="py-16"><Spinner label="One moment…" /></div>
         ) : (
@@ -216,7 +228,7 @@ export function StartFlow() {
                     <Monogram a={draft.coupleOne} b={draft.coupleTwo} className="h-16 w-16" />
                     <div>
                       <p className="font-display text-2xl font-semibold text-primary">{draft.coupleOne} &amp; {draft.coupleTwo}</p>
-                      <p className="text-sm text-ink-soft">{[draft.city, draft.startsOn].filter(Boolean).join(" · ") || "Dates to be added"}</p>
+                      <p className="text-sm text-ink-soft">{[draft.city, weddingDates(draft.startsOn, draft.endsOn)].filter(Boolean).join(" · ") || "Dates to be added"}</p>
                     </div>
                   </div>
                   <div className="hairline my-5" />
