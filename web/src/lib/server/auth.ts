@@ -14,7 +14,7 @@ const AT = "jh_at";
 const RT = "jh_rt";
 const YEAR = 60 * 60 * 24 * 400;
 
-export type Session = Claims & { email?: string | null; phone?: string | null };
+export type Session = Claims & { email?: string | null; phone?: string | null; name?: string | null };
 
 type TokenPair = { access_token: string; refresh_token: string };
 
@@ -95,6 +95,9 @@ function toSession(p: JWTPayload): Session {
     is_anonymous: Boolean((p as Record<string, unknown>).is_anonymous),
     email: (p as Record<string, unknown>).email as string | undefined,
     phone: (p as Record<string, unknown>).phone as string | undefined,
+    // Name from the account the person signed in with (e.g. Google).
+    name: String(((p as Record<string, unknown>).user_metadata as Record<string, unknown> | undefined)?.full_name
+      ?? ((p as Record<string, unknown>).user_metadata as Record<string, unknown> | undefined)?.name ?? "") || null,
   };
 }
 

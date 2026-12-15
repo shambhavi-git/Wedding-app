@@ -19,7 +19,8 @@ const Schema = z.object({
 export const POST = handle(async (req) => {
   const b = await body(req, Schema);
   const session = await adoptTokens(b.access_token, b.refresh_token);
-  const profile = b.profile;
+  // Signed in with Google (no form filled): make the host profile from their Google name.
+  const profile = b.profile ?? (session.name && session.email ? { fullName: session.name.slice(0, 100), email: session.email, phone: "" } : undefined);
   if (profile && !session.is_anonymous) {
     await asUser(session, (tx) =>
       tx.query(
