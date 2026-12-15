@@ -54,11 +54,15 @@ function draw(src: ImageBitmap | HTMLImageElement, edge: number, quality: number
 
 // ---------------------------------------------------------------- background worker
 
-type WorkerOut = { id: number; ok: true; full: Blob; thumb: Blob; width: number; height: number } | { id: number; ok: false; error: string };
+type WorkerOut =
+  | { id: number; ok: true; full: Blob; thumb: Blob; width: number; height: number }
+  | { id: number; ok: false; error: string }
+  | { id: number; preview: ImageBitmap | null };
+type Job = { done: (r: Extract<WorkerOut, { ok: boolean }>) => void; preview?: (b: ImageBitmap | null) => void };
 let worker: Worker | null = null;
 let workerBroken = false;
 let seq = 0;
-const pending = new Map<number, (r: WorkerOut) => void>();
+const pending = new Map<number, Job>();
 
 function getWorker(): Worker | null {
   if (workerBroken || typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined") return null;
@@ -66,12 +70,23 @@ function getWorker(): Worker | null {
     try {
       worker = new Worker(new URL("./photo.worker.ts", import.meta.url), { type: "module" });
       worker.onmessage = (e: MessageEvent<WorkerOut>) => {
-        pending.get(e.data.id)?.(e.data);
+        const job = pending.get(e.data.id);
+        if ("preview" in e.data) {
+          if (job?.preview) job.preview(e.data.preview);
+          else e.data.preview?.close();
+          if (job) job.preview = undefined;
+          return;
+        }
+        job?.preview?.(null);
+        job?.done(e.data);
         pending.delete(e.data.id);
       };
       worker.onerror = () => {
         workerBroken = true;
-        for (const [id, done] of pending) done({ id, ok: false, error: "worker_failed" });
+        for (const [id, job] of pending) {
+          job.preview?.(null);
+          job.done({ id, ok: false, error: "worker_failed" });
+        }
         pending.clear();
         worker = null;
       };
@@ -83,29 +98,86 @@ function getWorker(): Worker | null {
   return worker;
 }
 
-function viaWorker(source: Blob | ImageBitmap, mirror: boolean): Promise<Processed> | null {
+/** Part of the camera frame to show as the flying print, and its size in pixels. */
+export type PreviewCrop = { sx: number; sy: number; sw: number; sh: number; w: number; h: number };
+
+function viaWorker(
+  source: Blob | ImageBitmap | VideoFrame,
+  mirror: boolean,
+  preview?: { crop: PreviewCrop; got: (b: ImageBitmap | null) => void },
+  expect?: { w: number; h: number },
+): Promise<Processed> | null {
   const w = getWorker();
   if (!w) return null;
   const id = ++seq;
   return new Promise((resolve, reject) => {
-    pending.set(id, (r) => (r.ok ? resolve({ full: r.full, thumb: r.thumb, width: r.width, height: r.height }) : reject(new Error(r.error))));
-    w.postMessage({ id, source, mirror }, source instanceof ImageBitmap ? [source] : []);
+    pending.set(id, {
+      done: (r) => (r.ok ? resolve({ full: r.full, thumb: r.thumb, width: r.width, height: r.height }) : reject(new Error(r.error))),
+      preview: preview?.got,
+    });
+    try {
+      w.postMessage({ id, source, mirror, preview: preview?.crop, expect }, source instanceof Blob ? [] : [source as Transferable]);
+    } catch (e) {
+      // e.g. this browser can't hand a camera frame to a worker
+      pending.delete(id);
+      preview?.got(null);
+      reject(e);
+    }
   });
 }
 
+let videoFrameBroken = false;
+
 /**
- * A camera frame, straight from the live viewfinder: copying the frame is
- * instant, resizing and encoding happen in the background worker.
+ * A camera shot, straight from the live viewfinder. Grabbing the frame is
+ * instant (a VideoFrame is a reference, not a pixel copy): copying, resizing
+ * and encoding all happen in the background worker, so a tap never freezes
+ * the screen, however fast the taps come. Optionally a small preview of the
+ * viewfinder's crop arrives first (for the shutter animation).
+ * Older browsers: the frame is copied here (a short pause) and still encoded
+ * in the background where possible.
  */
-export async function processFrame(video: HTMLVideoElement, mirror: boolean): Promise<Processed> {
-  const bmp = await createImageBitmap(video);
-  const p = viaWorker(bmp, mirror);
-  if (p) return p;
-  // Older phones without a background canvas: encode here.
-  const full = await draw(bmp, LONG_EDGE, 0.86, mirror);
-  const thumb = await draw(bmp, THUMB_EDGE, 0.78, mirror);
-  bmp.close();
-  return { full: full.blob, thumb: thumb.blob, width: full.w, height: full.h };
+export function captureFrame(
+  video: HTMLVideoElement,
+  mirror: boolean,
+  crop?: PreviewCrop,
+): { preview: Promise<ImageBitmap | null>; photo: Promise<Processed> } {
+  let got: (b: ImageBitmap | null) => void = () => {};
+  const preview = new Promise<ImageBitmap | null>((r) => (got = r));
+  const legacy = async (): Promise<Processed> => {
+    const bmp = await createImageBitmap(video);
+    const p = viaWorker(bmp, mirror, crop ? { crop, got } : undefined);
+    if (p) return p;
+    // Older phones without a background canvas: encode here.
+    got(null);
+    const full = await draw(bmp, LONG_EDGE, 0.86, mirror);
+    const thumb = await draw(bmp, THUMB_EDGE, 0.78, mirror);
+    bmp.close();
+    return { full: full.blob, thumb: thumb.blob, width: full.w, height: full.h };
+  };
+  let photo: Promise<Processed>;
+  if (!videoFrameBroken && typeof VideoFrame !== "undefined" && getWorker()) {
+    let frame: VideoFrame | null = null;
+    try {
+      frame = new VideoFrame(video);
+    } catch {
+      videoFrameBroken = true;
+    }
+    const p = frame ? viaWorker(frame, mirror, crop ? { crop, got } : undefined, { w: video.videoWidth, h: video.videoHeight }) : null;
+    photo = p
+      ? p.catch(() => {
+          // This browser can't process camera frames in the background: take
+          // the next frame the older way (milliseconds later) and stop trying.
+          videoFrameBroken = true;
+          frame?.close();
+          return legacy();
+        })
+      : legacy();
+  } else {
+    photo = legacy();
+  }
+  photo.catch(() => got(null));
+  return { preview, photo };
 }
 
 export async function processPhoto(file: Blob): Promise<Processed> {

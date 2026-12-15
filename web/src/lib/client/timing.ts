@@ -40,3 +40,16 @@ export function nowOrNext(functions: Fn[], now = new Date()) {
   const next = timed.find((f) => +new Date(f.starts_at!) > t);
   return next ? { fn: next, live: false } : null;
 }
+
+/**
+ * Where a camera shot goes when no function is on: the one happening now (or
+ * within a few hours), else the next one coming up, else the latest one that
+ * has passed, else the first one listed. Null only when there are no functions.
+ */
+export function cameraFunction(functions: Fn[], now = new Date()): Fn | null {
+  const near = functionForTime(functions, now);
+  if (near) return near;
+  const t = now.getTime();
+  const timed = functions.filter((f) => f.starts_at).sort((a, b) => +new Date(a.starts_at!) - +new Date(b.starts_at!));
+  return timed.find((f) => +new Date(f.starts_at!) > t) ?? timed[timed.length - 1] ?? functions[0] ?? null;
+}
