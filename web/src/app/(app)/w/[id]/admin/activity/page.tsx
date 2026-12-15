@@ -14,6 +14,7 @@ const PERM_NAMES: Record<string, string> = { setup: "itinerary", guests: "guests
 function describe(r: Row, names: Map<string, string>): string {
   const t = r.target ?? {};
   const who = (id: unknown) => names.get(String(id)) ?? "someone";
+  const nm = (x: unknown) => (typeof x === "string" && x ? ` "${x}"` : "");
   switch (r.action) {
     case "wedding.create": return "created the wedding";
     case "link.create": return t.function_id ? "created a private function link" : "created the wedding link";
@@ -42,9 +43,32 @@ function describe(r: Row, names: Map<string, string>): string {
     case "chat.group_created": return `made the chat group "${String(t.name ?? "")}"`;
     case "chat.posting": return t.posting === "everyone" ? "let everyone post in Announcements" : "made Announcements admin-only";
     case "chat.message_removed": return "removed a chat message";
+    case "function.add": return `added the function${nm(t.name)}`;
+    case "function.update": return `changed the function${nm(t.name)}`;
+    case "function.delete": return `deleted the function${nm(t.name)}`;
+    case "venue.add": return `added the venue${nm(t.name)}`;
+    case "venue.update": return `changed the venue${nm(t.name)}`;
+    case "venue.delete": return `deleted the venue${nm(t.name)}`;
+    case "menu.add": return `added the menu${nm(t.name)}`;
+    case "menu.update": return `changed the menu${nm(t.name)}`;
+    case "menu.delete": return `deleted the menu${nm(t.name)}`;
+    case "goal.add": return `added a shagun dream${nm(t.name)}`;
+    case "goal.update": return `changed the shagun dream${nm(t.name)}`;
+    case "goal.delete": return `removed the shagun dream${nm(t.name)}`;
+    case "chapter.add": return `added a chapter to Our story${nm(t.name)}`;
+    case "chapter.update": return `changed the Our story chapter${nm(t.name)}`;
+    case "chapter.delete": return `deleted the Our story chapter${nm(t.name)}`;
+    case "story.photos": return "changed the Our story photos";
+    case "details.update": return "updated the wedding details";
+    case "touch.update": return "updated the couple's touch (look, hashtag, tagline or monogram)";
+    case "games.answers_cleared": return "cleared the guests' game answers";
+    case "games.standard_restored": return "restored the standard game questions";
+    case "order.claimed": return "told us a UPI payment was sent";
+    case "order.not_received": return "payment not received - the Jharokha team is following up";
+    case "test.pack": return `switched the test pack to ${packById(String(t.pack_id))?.name ?? String(t.pack_id ?? "")}`;
     case "test.reset": return "reset the test payments (back to unpaid)";
     case "gallery.closed": return "gallery closed at the end of the pack's time";
-    default: return r.action;
+    default: return `made a change (${r.action.replace(/[._]/g, " ")})`;
   }
 }
 

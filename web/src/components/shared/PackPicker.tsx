@@ -37,6 +37,8 @@ export function PackPicker({
           const tooSmall = p.functions !== null && functionCount > p.functions;
           const lower = (Boolean(cur) && packRank(p.id) < packRank(cur!.id)) || tooSmall;
           const isCurrent = cur?.id === p.id;
+          // Once on a higher pack, the lower ones are already covered: never offer them again.
+          const included = Boolean(cur) && packRank(p.id) < packRank(cur!.id);
           const pay = cur && !isCurrent && !lower ? p.pricePaise - cur.pricePaise : p.pricePaise;
           return (
             <button
@@ -55,20 +57,20 @@ export function PackPicker({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={`font-display text-[28px] font-semibold leading-none ${on ? "text-gold-light" : "text-primary"}`}>{p.name}</span>
-                    {isCurrent && <span className="rounded-full bg-success/15 px-2 py-0.5 text-[10px] font-semibold text-success">CURRENT</span>}
+                    {isCurrent && <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide ${on ? "bg-gold-light text-bg-deeper" : "bg-success/15 text-success"}`}>CURRENT</span>}
                     {p.featured && !cur && (
                       <span className={`rounded-full px-2 py-0.5 font-royal text-[9px] tracking-[0.2em] ${on ? "bg-gold-light/15 text-gold-light" : "bg-gold-pale text-gold-deep"}`}>MOST LOVED</span>
                     )}
                   </div>
                   <p className={`mt-1 text-sm ${on ? "text-primary-ink/75" : "text-ink-soft"}`}>
-                    {tooSmall ? `Covers ${p.functions} functions - you have ${functionCount}` : p.tagline}
+                    {included ? "Already covered by your pack" : tooSmall ? `Covers ${p.functions} functions - you have ${functionCount}` : p.tagline}
                   </p>
                 </div>
                 <div className="flex-none text-right">
                   {!cur && <p className={`text-[10px] font-semibold uppercase tracking-wider ${on ? "text-gold-light" : "text-gold-deep"}`}>Launch offer</p>}
                   {!cur && <p className={`text-sm line-through ${on ? "text-primary-ink/45" : "text-ink-faint"}`}>{rupees(p.listPricePaise)}</p>}
                   <p className={`font-display text-2xl font-semibold leading-tight ${on ? "foil" : "text-ink"}`}>
-                    {isCurrent ? "" : cur ? `+${rupees(pay)}` : rupees(p.pricePaise)}
+                    {isCurrent ? "" : included ? <span className="text-base font-semibold text-ink-soft">Included</span> : cur ? `+${rupees(pay)}` : rupees(p.pricePaise)}
                   </p>
                 </div>
               </div>

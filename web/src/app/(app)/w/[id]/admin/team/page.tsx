@@ -8,6 +8,7 @@ import type { Member } from "@/lib/client/types";
 import { useOrigin } from "@/components/app/ShareCard";
 import { BackHeader, Sheet, Spinner, Toggle, useConfirm, useToast } from "@/components/ui/kit";
 import { IconCopy, IconCrown, IconPlus, IconWhatsApp } from "@/components/motifs/Icons";
+import { initial } from "@/lib/client/names";
 
 const PERMS: { id: string; title: string; body: string }[] = [
   { id: "setup", title: "Itinerary & details", body: "Functions, venues, menus, invite reading, welcome note" },
@@ -79,7 +80,7 @@ export default function Team() {
           team.map((m) => (
             <div key={m.user_id} className="card p-5">
               <div className="flex items-center gap-3">
-                <span className="grid h-12 w-12 place-items-center rounded-full bg-primary font-display text-xl text-gold-light ring-2 ring-gold-light/40">{m.display_name.charAt(0).toUpperCase()}</span>
+                <span className="grid h-12 w-12 place-items-center rounded-full bg-primary font-display text-xl text-gold-light ring-2 ring-gold-light/40">{initial(m.display_name)}</span>
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-1.5 font-display text-xl font-semibold text-ink">{m.display_name} {m.role === "owner" && <IconCrown className="h-4 w-4 text-gold" />}</p>
                   <p className="text-sm text-ink-soft">{m.role === "owner" ? "Main owner · everything" : `${m.admin_permissions.length} of ${PERMS.length} controls`}</p>

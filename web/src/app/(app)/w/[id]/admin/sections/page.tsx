@@ -7,11 +7,13 @@ import { useBundle } from "@/lib/client/wedding";
 import { can, type Feature } from "@/lib/client/types";
 import { packById } from "@/lib/packs";
 import { BackHeader, Toggle, useToast } from "@/components/ui/kit";
-import { IconCalendar, IconCard, IconDownload, IconGallery, IconGift, IconLock, IconMenu, IconPin, IconCamera, IconCheck } from "@/components/motifs/Icons";
+import { IconCalendar, IconCard, IconDownload, IconGallery, IconGift, IconLock, IconMenu, IconPin, IconCamera, IconCheck, IconHeart, IconChat, IconBed, IconLetter } from "@/components/motifs/Icons";
+import { IconGames } from "@/components/games/shared";
 
 const ICONS: Record<string, (p: { className?: string }) => React.ReactElement> = {
   itinerary: IconCalendar, venues: IconPin, menus: IconMenu, gallery: IconGallery, shagun: IconGift,
   invite_ai: IconCard, download_all: IconDownload, photographer: IconCamera,
+  couple_story: IconHeart, chat: IconChat, stays: IconBed, blessings: IconLetter, games: IconGames,
 };
 
 /**

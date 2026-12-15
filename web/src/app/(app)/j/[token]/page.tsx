@@ -17,6 +17,7 @@ import { SignInForm } from "@/components/shared/SignInForm";
 import { Empty, FullScreenLoader, Monogram } from "@/components/ui/kit";
 import { LotusDivider } from "@/components/motifs/Ornaments";
 import { IconCrown, IconLock } from "@/components/motifs/Icons";
+import { fitScript, greetingName } from "@/lib/client/names";
 
 type Preview = {
   wedding_id: string;
@@ -95,7 +96,7 @@ export default function JoinPage() {
 
   const p = info.preview;
   const couple = `${p.couple_one ?? ""} & ${p.couple_two ?? ""}`;
-  const greet = [sal, name.trim().split(" ")[0]].filter(Boolean).join(" ");
+  const greet = greetingName(name, sal);
   const go = () => router.replace(p.link_role === "co_host" ? `/w/${p.wedding_id}/admin?welcome=1` : `/w/${p.wedding_id}`);
 
   // Co-owner invite: needs a verified (email) sign-in.
@@ -143,9 +144,9 @@ export default function JoinPage() {
             <Monogram a={p.couple_one} b={p.couple_two} className="h-24 w-24" light />
             <p className="kicker mt-5 !text-gold-light">{t("You are invited")}</p>
             <p className="mt-1.5 font-display text-lg italic text-primary-ink/90">{p.function_name ? t("to the {name} of", { name: t(p.function_name) }) : t("to the wedding of")}</p>
-            <h1 className="script foil mt-1 text-[46px] leading-[1.1]">{p.couple_one}</h1>
+            <h1 className="join-names script foil mt-1 max-w-full leading-[1.1]" style={{ fontSize: fitScript(p.couple_one ?? "", 46, 320) }}>{p.couple_one}</h1>
             <p className="font-display text-lg italic text-gold-light">{t("and")}</p>
-            <h1 className="script foil text-[46px] leading-[1.1]">{p.couple_two}</h1>
+            <h1 className="join-names script foil max-w-full leading-[1.1]" style={{ fontSize: fitScript(p.couple_two ?? "", 46, 320) }}>{p.couple_two}</h1>
             <p className="mt-2 rounded-full bg-bg-deeper/60 px-4 py-1 text-sm text-primary-ink/90">{[weddingDates(p.starts_on, p.ends_on), p.city].filter(Boolean).join(" · ")}</p>
           </div>
           <div className="min-h-6 flex-1" />
@@ -173,7 +174,7 @@ export default function JoinPage() {
             <button className="btn btn-primary btn-block mt-4" disabled={busy}>{busy ? t("Opening the doors…") : t("Enter the celebration")}</button>
             <p className="mt-3 text-center text-xs text-ink-soft">{t("Only the family can see who has joined.")}</p>
           </form>
-          <Link href="/signin" className="mt-4 text-xs text-primary-ink/60 underline">{t("I'm one of the hosts")}</Link>
+          <Link href="/signin" className="join-host-link mt-4 text-xs underline">{t("I'm one of the hosts")}</Link>
         </div>
       </PalaceDoors>
       <InstallGuide open={install} couple={couple} onClose={go} />

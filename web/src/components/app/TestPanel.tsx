@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, friendly } from "@/lib/client/api";
 import { useBundle } from "@/lib/client/wedding";
 import { PACKS } from "@/lib/packs";
@@ -68,13 +68,7 @@ export function TestPanel() {
 
   return (
     <>
-      <button
-        onClick={() => setOpen(true)}
-        className="fixed bottom-[92px] right-3 z-40 rounded-full bg-ink px-3 py-2 font-royal text-[10px] tracking-[0.2em] text-gold-light shadow-xl ring-1 ring-gold-light/50"
-        aria-label="Open test panel"
-      >
-        TEST
-      </button>
+      <TestTab onOpen={() => setOpen(true)} />
       <Sheet open={open} onClose={() => setOpen(false)} title="Test panel">
         <p className="-mt-2 mb-4 text-sm text-ink-soft">Test mode: switch packs freely, no payment. Disappears when real payments are switched on.</p>
         <p className="kicker mb-2">Pack</p>
@@ -127,6 +121,54 @@ function JoinLink({ weddingId, onGo }: { weddingId: string; onGo: () => void }) 
       }}
     >
       Join page (as a new guest)
+    </button>
+  );
+}
+
+/**
+ * The "TEST" handle: small, see-through and tucked against the right edge so it
+ * never covers a button. Drag it up or down to move it out of the way; tap to open.
+ */
+function TestTab({ onOpen }: { onOpen: () => void }) {
+  const [top, setTop] = useState<number>(() => {
+    try {
+      return Number(sessionStorage.getItem("jh:testtab")) || 0;
+    } catch {
+      return 0;
+    }
+  });
+  const drag = useRef<{ startY: number; startTop: number; moved: boolean } | null>(null);
+  const ref = useRef<HTMLButtonElement>(null);
+  const clamp = (v: number) => Math.min(Math.max(v, 70), (ref.current?.offsetParent?.clientHeight ?? window.innerHeight) - 150);
+  return (
+    <button
+      ref={ref}
+      aria-label="Open test panel"
+      style={{ top: top || "38%", touchAction: "none" }}
+      className="fixed right-0 z-40 translate-x-[38%] rounded-l-full bg-ink/45 py-1.5 pl-2.5 pr-4 font-royal text-[9px] tracking-[0.2em] text-gold-light ring-1 ring-gold-light/30 transition-[opacity,transform] hover:translate-x-0 hover:bg-ink hover:opacity-100 focus-visible:translate-x-0 focus-visible:bg-ink"
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { startY: e.clientY, startTop: e.currentTarget.getBoundingClientRect().top, moved: false };
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current;
+        if (!d) return;
+        if (Math.abs(e.clientY - d.startY) > 6) d.moved = true;
+        if (d.moved) setTop(clamp(d.startTop + (e.clientY - d.startY)));
+      }}
+      onPointerUp={() => {
+        const d = drag.current;
+        drag.current = null;
+        if (!d) return;
+        if (!d.moved) return onOpen();
+        try {
+          sessionStorage.setItem("jh:testtab", String(top));
+        } catch {}
+      }}
+      onPointerCancel={() => (drag.current = null)}
+      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen())}
+    >
+      TEST
     </button>
   );
 }

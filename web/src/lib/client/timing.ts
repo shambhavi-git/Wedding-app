@@ -27,16 +27,25 @@ export function functionForTime(functions: Fn[], at: Date): Fn | null {
   return c[0]?.f ?? null;
 }
 
-/** The function happening now, or the next one coming up. */
+/**
+ * The function happening now, or the next one coming up. "Now" uses the same
+ * rule as the camera and the database: of the functions that have started and
+ * not ended, the one that started last is live (Haldi 10:00 and Sangeet 11:10,
+ * both without an end time, at 12:10 -> Sangeet).
+ */
 export function nowOrNext(functions: Fn[], now = new Date()) {
   const t = now.getTime();
-  const timed = functions.filter((f) => f.starts_at).sort((a, b) => +new Date(a.starts_at!) - +new Date(b.starts_at!));
-  const live = timed.find((f) => {
+  const timed = functions.filter((f) => f.starts_at).sort((a, b) => +new Date(a.starts_at!) - +new Date(b.starts_at!) || a.id.localeCompare(b.id));
+  const live = timed.filter((f) => {
     const s = +new Date(f.starts_at!);
     const e = f.ends_at ? +new Date(f.ends_at) : s + 4 * H;
     return t >= s && t <= e;
   });
-  if (live) return { fn: live, live: true };
+  if (live.length) {
+    // Latest start wins; equal starts fall back to the id, like the database.
+    const latest = Math.max(...live.map((f) => +new Date(f.starts_at!)));
+    return { fn: live.filter((f) => +new Date(f.starts_at!) === latest)[0], live: true };
+  }
   const next = timed.find((f) => +new Date(f.starts_at!) > t);
   return next ? { fn: next, live: false } : null;
 }

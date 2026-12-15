@@ -6,6 +6,7 @@ import { ArchFrame, LotusDivider } from "@/components/motifs/Ornaments";
 import { useT } from "@/lib/client/i18n";
 import { FloralCorner } from "@/components/motifs/Blossom";
 import { IconChevronLeft, IconChevronRight, IconHeart, IconX } from "@/components/motifs/Icons";
+import { fitScript } from "@/lib/client/names";
 
 type Photo = { id: string; url: string };
 
@@ -48,7 +49,7 @@ export function StoryHero({ photos, one, two, dates, city, storyHref }: { photos
           <div className="absolute inset-x-0 bottom-0 h-[58%] bg-gradient-to-t from-bg-deeper via-bg-deeper/70 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 px-6 pb-7 text-center text-primary-ink">
             <p className="font-royal text-[10px] tracking-[0.36em] text-gold-light">{t("THE WEDDING OF")}</p>
-            <h1 className="script foil mt-1 text-[46px] leading-[1.05]">
+            <h1 className="script foil mt-1 leading-[1.05]" style={{ fontSize: fitScript(`${one} & ${two}`, 46, 420) }}>
               {one} <span className="font-display text-2xl italic text-gold-light">&amp;</span> {two}
             </h1>
             <LotusDivider className="mx-auto mt-2 h-4 w-36 text-gold-light" />

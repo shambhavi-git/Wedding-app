@@ -22,6 +22,7 @@ import { Bouquet, FloralCorner, FloralSwag } from "@/components/motifs/Blossom";
 import { Mandala } from "@/components/motifs/Mandala";
 import { Namaste } from "@/components/motifs/Namaste";
 import { IconCalendar, IconChat, IconChevronRight, IconClock, IconGallery, IconGift, IconHeart, IconMenu, IconPin, IconPlus, IconShirt } from "@/components/motifs/Icons";
+import { firstName, fitScript, greetingName } from "@/lib/client/names";
 
 export default function GuestHome() {
   const b = useBundle();
@@ -40,7 +41,7 @@ export default function GuestHome() {
   const venue = up ? b.venues.find((v) => v.id === up.fn.venue_id) : null;
   const upLook = up ? functionLook(up.fn.name) : null;
   const sal = getSalutation(w.id);
-  const greet = [sal, b.me.display_name.split(" ")[0]].filter(Boolean).join(" ");
+  const greet = greetingName(b.me.display_name, sal);
   const firstDay = w.starts_on ? new Date(w.starts_on + "T00:00:00+05:30") : null;
   const before = firstDay && now && now < firstDay && !up?.live;
 
@@ -78,7 +79,7 @@ export default function GuestHome() {
         <FloralCorner className="blossom-only sway pointer-events-none absolute -bottom-4 -left-10 h-36 w-36" />
         <FloralCorner flip className="blossom-only sway-r pointer-events-none absolute -bottom-4 -right-10 h-36 w-36" />
         <p className="rise kicker mt-14" style={{ "--i": 2 } as React.CSSProperties}>{t("The wedding of")}</p>
-        <h1 className="rise mt-2 script text-[56px] text-primary" style={{ "--i": 3 } as React.CSSProperties}>
+        <h1 className="rise mt-2 script text-primary" style={{ "--i": 3, fontSize: Math.min(fitScript(w.couple_one ?? "", 56, 262), fitScript(w.couple_two ?? "", 56, 262)) } as React.CSSProperties}>
           {w.couple_one}
           <span className="block font-display text-2xl italic text-gold">{t("and")}</span>
           {w.couple_two}
@@ -106,7 +107,7 @@ export default function GuestHome() {
               <span><span className="block font-royal text-[8px] tracking-[0.2em]">{t("ROOM")}</span><span className="block font-display text-lg font-semibold leading-none">{b.me.stay_room}</span></span>
             </span>
             <span className="min-w-0 flex-1">
-              <span className="kicker block">{t("Your stay, {name}", { name: b.me.display_name.split(" ")[0] })}</span>
+              <span className="kicker block">{t("Your stay, {name}", { name: firstName(b.me.display_name) })}</span>
               <span className="block truncate font-display text-xl font-semibold text-primary">{t("Room {room}", { room: b.me.stay_room })}</span>
               {b.me.stay_note && <span className="block text-sm text-ink-soft">{b.me.stay_note}</span>}
             </span>

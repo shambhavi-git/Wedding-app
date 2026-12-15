@@ -9,6 +9,7 @@ import { can, type Member } from "@/lib/client/types";
 import { relative } from "@/lib/client/format";
 import { Empty, Sheet, Spinner, useConfirm, useToast } from "@/components/ui/kit";
 import { IconCamera, IconChevronRight, IconCrown, IconShare, IconUsers } from "@/components/motifs/Icons";
+import { firstName, initial } from "@/lib/client/names";
 
 
 
@@ -98,7 +99,7 @@ export default function Guests() {
             {list.map((m) => (
               <li key={m.user_id}>
                 <button className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-gold-pale/30" onClick={() => { setSel(m); setStay({ place: "", room: m.stay_room ?? "", note: m.stay_note ?? "" }); }}>
-                  <span className="grid h-11 w-11 flex-none place-items-center rounded-full bg-gold-pale font-display text-lg font-semibold text-primary ring-1 ring-line">{m.display_name.charAt(0).toUpperCase()}</span>
+                  <span className="grid h-11 w-11 flex-none place-items-center rounded-full bg-gold-pale font-display text-lg font-semibold text-primary ring-1 ring-line">{initial(m.display_name)}</span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5 truncate text-[16px] font-medium text-ink">
                       {m.display_name}
@@ -128,7 +129,7 @@ export default function Guests() {
             {sel.status === "active" && rooms && manage && (
               <div className="mb-4 rounded-2xl bg-surface p-4 ring-1 ring-line-soft">
                 <p className="font-display text-lg font-semibold text-primary">Room</p>
-                <p className="mb-2 text-sm text-ink-soft">{sel.display_name.split(" ")[0]} sees this on their home screen. Nobody else does.</p>
+                <p className="mb-2 text-sm text-ink-soft">{firstName(sel.display_name)} sees this on their home screen. Nobody else does.</p>
                 <input className="input" placeholder="Room number, e.g. 214" maxLength={30} value={stay.room} onChange={(e) => setStay({ ...stay, room: e.target.value })} aria-label="Room number" />
                 <input className="input mt-2" placeholder="Note, e.g. Check-in from 2 pm" maxLength={200} value={stay.note} onChange={(e) => setStay({ ...stay, note: e.target.value })} aria-label="Note" />
                 <div className="mt-2 flex gap-2">
@@ -169,7 +170,7 @@ export default function Guests() {
                 <Link href={`/w/${b.wedding.id}/admin/team`} className="btn btn-ghost btn-block"><IconCrown className="h-4 w-4" /> Manage in Team</Link>
               )}
               {sel.status === "active" && sel.role !== "owner" && manage && (sel.role !== "co_host" || owner) && (
-                <button className="btn btn-danger btn-block" disabled={busy} onClick={async () => {
+                <button className="btn btn-block border border-danger/60 bg-transparent text-danger shadow-none hover:bg-danger/5" disabled={busy} onClick={async () => {
                   if (await confirm({ title: `Remove ${sel.display_name}?`, body: "They lose access straight away, and can't rejoin with the link. You can restore them later.", action: "Remove", danger: true })) {
                     await act(sel, { action: "remove" }, `${sel.display_name} removed`);
                   }

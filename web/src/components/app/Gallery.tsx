@@ -8,6 +8,7 @@ import { onUploaded } from "@/lib/client/uploads";
 import { can, type Photo } from "@/lib/client/types";
 import { relative, plural } from "@/lib/client/format";
 import { tr } from "@/lib/client/i18n";
+import { useBackClose } from "@/lib/client/backClose";
 import { Sheet, Spinner, useConfirm, useToast } from "@/components/ui/kit";
 import { IconChevronLeft, IconChevronRight, IconDownload, IconEyeOff, IconEye, IconFlag, IconMove, IconShare, IconTrash, IconX, IconGallery } from "@/components/motifs/Icons";
 
@@ -23,30 +24,52 @@ export function usePhotos(functionId: string | null, opts: { mine?: boolean; pol
   const [next, setNext] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // True while we are showing the copy saved on this phone because the server could not be reached.
+  const [stale, setStale] = useState(false);
   const newest = useRef<string | null>(null);
   const qs = (extra: Record<string, string>) =>
     new URLSearchParams({ ...(functionId ? { function: functionId } : {}), ...(opts.mine ? { mine: "1" } : {}), ...extra }).toString();
 
+  const cacheKey = `jh:photos:${b.wedding.id}:${functionId ?? "all"}:${opts.mine ? "mine" : "all"}`;
+
   const load = useCallback(async () => {
-    setLoading(true);
+    // Show the last page seen on this phone straight away (photo files are kept by the service worker).
+    let cached: Page | null = null;
+    try {
+      cached = JSON.parse(localStorage.getItem(cacheKey) ?? "null") as Page | null;
+    } catch {}
+    if (cached?.items?.length) {
+      setItems(cached.items);
+      setNext(cached.nextBefore);
+      newest.current = cached.items[0]?.createdAt ?? null;
+      setLoading(false);
+    } else setLoading(true);
     try {
       const r = await api<Page>(`/api/w/${b.wedding.id}/media?${qs({ limit: "60" })}`);
       setItems(r.items);
       setNext(r.nextBefore);
       newest.current = r.items[0]?.createdAt ?? null;
       setError(null);
+      setStale(false);
+      try {
+        localStorage.setItem(cacheKey, JSON.stringify(r));
+      } catch {
+        /* storage full */
+      }
     } catch (e) {
-      setError(friendly(e));
+      if (cached?.items?.length) setStale(true);
+      else setError(friendly(e));
     } finally {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [b.wedding.id, functionId, opts.mine]);
+  }, [b.wedding.id, functionId, opts.mine, cacheKey]);
 
   const poll = useCallback(async () => {
     if (document.visibilityState !== "visible") return;
     try {
       const r = await api<Page>(`/api/w/${b.wedding.id}/media?${qs(newest.current ? { since: newest.current, limit: "60" } : { limit: "60" })}`);
+      setStale(false);
       if (r.items.length) {
         newest.current = r.items[0].createdAt;
         setItems((cur) => {
@@ -55,7 +78,8 @@ export function usePhotos(functionId: string | null, opts: { mine?: boolean; pol
         });
       }
     } catch {
-      /* offline: keep what we have */
+      /* offline: keep what we have, and say so */
+      setStale(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [b.wedding.id, functionId, opts.mine]);
@@ -83,7 +107,7 @@ export function usePhotos(functionId: string | null, opts: { mine?: boolean; pol
 
   const remove = (id: string) => setItems((cur) => cur.filter((x) => x.id !== id));
   const patch = (id: string, p: Partial<Photo>) => setItems((cur) => cur.map((x) => (x.id === id ? { ...x, ...p } : x)));
-  return { items, loading, error, more, hasMore: Boolean(next), reload: load, remove, patch };
+  return { items, loading, error, stale, more, hasMore: Boolean(next), reload: load, remove, patch };
 }
 
 /* ---------------------------------------------------------------- grid */
@@ -110,10 +134,10 @@ export function PhotoGrid({ photos, onOpen, hasMore, onMore }: { photos: Photo[]
     <>
       <div className="grid grid-cols-3 gap-1">
         {photos.map((p, i) => (
-          <button key={p.id} data-pid={p.id} onClick={() => onOpen(i)} className="tap fade relative aspect-square overflow-hidden rounded-md bg-surface-2" style={{ "--i": Math.min(i, 12) } as React.CSSProperties}>
+          <button key={p.id} data-pid={p.id} onClick={() => onOpen(i)} aria-label={tr(p.hidden ? "Open photo {n} by {name} (hidden)" : "Open photo {n} by {name}", { n: i + 1, name: p.uploaderName })} className="tap fade relative aspect-square overflow-hidden rounded-md bg-surface-2" style={{ "--i": Math.min(i, 12) } as React.CSSProperties}>
             {p.thumbUrl && (
               // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived storage URLs
-              <img ref={markLoaded} onLoad={onImgLoad} src={p.thumbUrl} alt={`Photo by ${p.uploaderName}`} loading="lazy" decoding="async" className="img-in h-full w-full object-cover" />
+              <img ref={markLoaded} onLoad={onImgLoad} src={p.thumbUrl} alt={tr("Photo by {name}", { name: p.uploaderName })} loading="lazy" decoding="async" className="img-in h-full w-full object-cover" />
             )}
             {(p.hidden || p.status === "pending") && (
               <span className="absolute left-1 top-1 rounded-full bg-bg-deeper/75 px-2 py-0.5 text-[10px] text-primary-ink">{p.hidden ? "Hidden" : "Processing"}</span>
@@ -131,7 +155,7 @@ export function PhotoStrip({ functionId }: { functionId: string }) {
   const b = useBundle();
   const { items, loading } = usePhotos(functionId, { poll: false });
   if (loading) return <div className="flex gap-1.5">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-20 w-20" />)}</div>;
-  if (!items.length) return <p className="card px-4 py-5 text-center text-[15px] text-ink-soft">No photos yet - be the first to add one.</p>;
+  if (!items.length) return <p className="card px-4 py-5 text-center text-[15px] text-ink-soft">{tr("No photos yet - be the first to add one.")}</p>;
   return (
     <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4">
       {items.slice(0, 12).map((p) => (
@@ -266,6 +290,9 @@ export function Lightbox({
     [index, photos.length, onIndex],
   );
 
+  // Back closes the photo (with its shrink-back animation) and stays on the page.
+  useBackClose(true, close);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "ArrowRight") settle(1);
@@ -359,8 +386,8 @@ export function Lightbox({
       <div ref={(el) => { if (el) chrome.current[0] = el; }} className="safe-top relative z-10 flex items-center justify-between px-3 pb-2 text-primary-ink">
         <button onClick={close} aria-label="Close" className="tap grid h-11 w-11 place-items-center rounded-full bg-white/10"><IconX className="h-5 w-5" /></button>
         <div className="min-w-0 px-2 text-center">
-          <p className="truncate font-display text-lg">{fn?.name}</p>
-          <p className="text-xs text-primary-ink/60">by {p.mine ? "you" : p.uploaderName} · {relative(p.createdAt)}</p>
+          <p className="truncate font-display text-lg">{fn ? tr(fn.name) : ""}</p>
+          <p className="text-xs text-primary-ink/60">{tr("by {name}", { name: p.mine ? tr("you") : p.uploaderName })} · {relative(p.createdAt)}</p>
         </div>
         <span className="w-11 text-right text-xs tabular-nums text-primary-ink/60">{index + 1}/{photos.length}</span>
       </div>
@@ -376,7 +403,7 @@ export function Lightbox({
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {q.thumbUrl && q.fullUrl && <img src={q.thumbUrl} alt="" draggable={false} className="absolute inset-0 h-full w-full select-none object-contain" />}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img ref={markLoaded} onLoad={onImgLoad} src={q.fullUrl ?? q.thumbUrl ?? ""} alt={`Photo by ${q.uploaderName}`} draggable={false} className="lb-img absolute inset-0 h-full w-full select-none object-contain" />
+                  <img ref={markLoaded} onLoad={onImgLoad} src={q.fullUrl ?? q.thumbUrl ?? ""} alt={tr("Photo by {name}", { name: q.uploaderName })} draggable={false} className="lb-img absolute inset-0 h-full w-full select-none object-contain" />
                 </div>
               </div>
             );
