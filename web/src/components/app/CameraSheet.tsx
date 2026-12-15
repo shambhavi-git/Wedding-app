@@ -5,8 +5,9 @@ import { useBundle } from "@/lib/client/wedding";
 import { tr } from "@/lib/client/i18n";
 import { useBackClose } from "@/lib/client/backClose";
 import { enqueue, enqueueProcessed, useUploadQueue } from "@/lib/client/uploads";
-import { processFrame } from "@/lib/client/image";
-import { functionForTime } from "@/lib/client/timing";
+import { captureFrame, type PreviewCrop } from "@/lib/client/image";
+import { cameraFunction, functionForTime } from "@/lib/client/timing";
+import { type Cam, type Facing, type Wanted, listCameras, rememberCamera, rememberedCamera } from "@/lib/client/cameras";
 import { isAdmin, sectionLive } from "@/lib/client/types";
 import { useToast } from "@/components/ui/kit";
 import { ArchFrame, CornerFlourish } from "@/components/motifs/Ornaments";
@@ -17,10 +18,16 @@ type Torch = MediaTrackCapabilities & { torch?: boolean; zoom?: { min: number; m
 /**
  * The in-app camera, like an instant camera: a live viewfinder, one shutter
  * button, and every shot goes straight into the gallery of the function
- * that's on (saved on the phone first, then uploaded automatically). Front and
- * back camera, flash where the phone allows, and "choose from gallery".
+ * that's on (saved on the phone first, then uploaded automatically). Every
+ * camera the phone offers (front, back and extra back lenses, remembered on
+ * the phone), flash where the phone allows, and "choose from gallery".
  * If the camera can't be used here (permission refused, very old phone), it
  * falls back to the phone's own camera app.
+ *
+ * Every tap does something visible: the shutter flashes at once; a tap before
+ * the camera is ready is taken the moment it is; with no function on, shots go
+ * to the next (or latest) function, shown at the top; when the camera can't
+ * be used the tap opens the phone's own camera; otherwise it says why.
  */
 export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean; onClose: () => void; presetFunctionId?: string | null }) {
   const b = useBundle();
@@ -34,64 +41,170 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
   const thumbRef = useRef<HTMLButtonElement>(null);
   const flyRef = useRef<HTMLDivElement>(null);
   const nativeRef = useRef<HTMLInputElement>(null);
-  const [facing, setFacing] = useState<"environment" | "user">("environment");
-  const [status, setStatus] = useState<"starting" | "live" | "denied" | "unavailable">("starting");
+  const [want, setWant] = useState<Wanted>(rememberedCamera);
+  const [cams, setCams] = useState<Cam[]>([]);
+  const [active, setActive] = useState<{ id: string | null; facing: Facing | null }>({ id: null, facing: null });
+  const [status, setStatus] = useState<"starting" | "live" | "denied" | "busy" | "nocamera" | "unavailable">("starting");
+  const statusRef = useRef(status);
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
+  const online = useOnline();
   const [torchOn, setTorchOn] = useState(false);
   const [canTorch, setCanTorch] = useState(false);
   const [shotNo, setShotNo] = useState(0);
   const [shots, setShots] = useState<string[]>([]);
   const [sent, setSent] = useState(0);
+  const [inflight, setInflight] = useState(0); // taken, still being saved to the phone
   const [fnId, setFnId] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
   const auto = useMemo(() => functionForTime(b.functions, new Date()), [b.functions, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  // With nothing on right now, shots go to the next (or latest) function.
+  const fallback = useMemo(() => cameraFunction(b.functions, new Date()), [b.functions, open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (open) {
-      setFnId(presetFunctionId ?? auto?.id ?? null);
+      setFnId(presetFunctionId ?? fallback?.id ?? null);
       setSent(0);
       setShots([]);
+      if (!presetFunctionId && fallback && !auto) toast(tr("Nothing is on right now - photos go to {name}. Tap the name to change.", { name: tr(fallback.name) }));
     }
-  }, [open, presetFunctionId, auto]);
+  }, [open, presetFunctionId, auto, fallback]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Each start gets a number; a camera that opens after the sheet moved on
+  // (closed, switched, app hidden) is shut straight away.
+  const gen = useRef(0);
+  const endedAt = useRef<number[]>([]);
   const stop = useCallback(() => {
+    gen.current++;
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
   }, []);
 
+  const startRef = useRef<() => Promise<void>>(async () => {});
   const start = useCallback(async () => {
     stop();
+    const my = gen.current;
+    const stale = () => my !== gen.current;
     setStatus("starting");
     if (!navigator.mediaDevices?.getUserMedia) return setStatus("unavailable");
+    const size = { width: { ideal: 3840 }, height: { ideal: 2160 } };
+    const get = (video: MediaTrackConstraints) => navigator.mediaDevices.getUserMedia({ audio: false, video: { ...size, ...video } });
+    let stream: MediaStream;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { facingMode: { ideal: facing }, width: { ideal: 3840 }, height: { ideal: 2160 } },
-      });
-      streamRef.current = stream;
-      const v = videoRef.current;
-      if (v) {
-        v.srcObject = stream;
-        await v.play().catch(() => {});
+      try {
+        stream = await get(want.id ? { deviceId: { exact: want.id } } : { facingMode: { ideal: want.facing } });
+      } catch (e) {
+        const n = (e as Error).name;
+        if (!want.id || n === "NotAllowedError" || n === "SecurityError") throw e;
+        // The remembered camera's id changed (some phones renumber them): open
+        // that side, then find the camera again by its name.
+        stream = await get({ facingMode: { ideal: want.facing } });
+        const again = want.label ? (await listCameras()).find((c) => c.label === want.label) : undefined;
+        if (again && again.id !== stream.getVideoTracks()[0]?.getSettings().deviceId && !stale()) {
+          // Phones allow one camera at a time: release this one, open the right one.
+          stream.getTracks().forEach((t) => t.stop());
+          try {
+            stream = await get({ deviceId: { exact: again.id } });
+          } catch {
+            stream = await get({ facingMode: { ideal: want.facing } });
+          }
+        }
       }
-      const caps = (stream.getVideoTracks()[0]?.getCapabilities?.() ?? {}) as Torch;
-      setCanTorch(Boolean(caps.torch));
-      setTorchOn(false);
-      setStatus("live");
     } catch (e) {
-      setStatus((e as Error).name === "NotAllowedError" ? "denied" : "unavailable");
+      if (stale()) return;
+      const n = (e as Error).name;
+      setStatus(n === "NotAllowedError" || n === "SecurityError" ? "denied" : n === "NotReadableError" || n === "AbortError" ? "busy" : n === "NotFoundError" || n === "OverconstrainedError" ? "nocamera" : "unavailable");
+      return;
     }
-  }, [facing, stop]);
+    if (stale()) return stream.getTracks().forEach((t) => t.stop());
+    streamRef.current = stream;
+    const track = stream.getVideoTracks()[0];
+    const v = videoRef.current;
+    if (v) {
+      v.srcObject = stream;
+      await v.play().catch(() => {});
+    }
+    if (stale()) return;
+    const settings = track?.getSettings?.() ?? {};
+    const caps = (track?.getCapabilities?.() ?? {}) as Torch;
+    setCanTorch(Boolean(caps.torch));
+    setTorchOn(false);
+    setStatus("live");
+    // Names of the cameras (which lens is which) are only given once allowed.
+    const list = await listCameras();
+    if (stale()) return;
+    const cam = list.find((c) => c.id === settings.deviceId);
+    setCams(list);
+    setActive({ id: settings.deviceId ?? null, facing: (settings.facingMode as Facing | undefined) ?? cam?.facing ?? (want.id ? null : want.facing) });
+    if (track)
+      track.onended = () => {
+        // iPhones end the camera when a call comes in or another app takes it:
+        // open it again, unless that keeps happening.
+        if (stale()) return;
+        const now = Date.now();
+        endedAt.current = [...endedAt.current.filter((t) => now - t < 10_000), now];
+        if (endedAt.current.length > 2) {
+          stop();
+          setStatus("busy");
+        } else if (document.visibilityState === "visible") void startRef.current();
+      };
+  }, [want, stop]);
+  useEffect(() => {
+    startRef.current = start;
+  }, [start]);
 
   useEffect(() => {
     if (!open) return stop();
     void start();
     const onVis = () => (document.visibilityState === "hidden" ? stop() : void start());
+    const onShow = (e: PageTransitionEvent) => e.persisted && void start();
     document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("pageshow", onShow);
     return () => {
       document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("pageshow", onShow);
       stop();
     };
   }, [open, start, stop]);
+
+  const mirror = active.facing === "user";
+  const side = cams.find((c) => c.id === active.id);
+  // Lens chips: the cameras on the side in use (or all, if the phone doesn't say).
+  const lenses = side ? cams.filter((c) => c.facing === side.facing) : [];
+
+  function choose(c: Cam) {
+    const f = c.facing ?? active.facing ?? want.facing;
+    rememberCamera(c.id, f, c.label);
+    if (c.id !== active.id || status !== "live") setWant({ id: c.id, label: c.label, facing: f });
+  }
+
+  /** The switch button: front <-> back where the phone says which is which, else the next camera. */
+  function switchCamera() {
+    const cur = cams.find((c) => c.id === active.id);
+    if (cams.length < 2 || !cur) {
+      const f: Facing = (active.facing ?? want.facing) === "user" ? "environment" : "user";
+      rememberCamera(null, f);
+      return setWant({ id: null, label: null, facing: f });
+    }
+    const other = cur.facing ? cams.filter((c) => c.facing && c.facing !== cur.facing) : [];
+    if (other.length) return choose(other.find((c) => c.kind === "main" || c.kind === "front") ?? other[0]);
+    choose(cams[(cams.indexOf(cur) + 1) % cams.length]);
+  }
+
+  const chipText = (c: Cam) =>
+    c.kind === "ultra" ? "0.5x" : c.kind === "main" ? "1x" : c.kind === "tele" ? tr("Zoom") : c.kind === "lens" ? tr("Lens {n}", { n: c.n }) : c.kind === "front" ? (c.n ? `${tr("Selfie")} ${c.n}` : tr("Selfie")) : tr("Camera {n}", { n: c.n });
+
+  /** The live video, once it shows a picture (waits up to 6 s while the camera opens). */
+  async function readyVideo(): Promise<HTMLVideoElement | null> {
+    for (let i = 0; i < 60; i++) {
+      const v = videoRef.current;
+      if (v?.videoWidth && streamRef.current?.active && statusRef.current === "live") return v;
+      if (statusRef.current !== "starting" && statusRef.current !== "live") return null;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return null;
+  }
 
   async function toggleTorch() {
     const track = streamRef.current?.getVideoTracks()[0];
@@ -108,56 +221,74 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
   const full = cap !== null && cap !== undefined && (b.wedding.photos_used ?? 0) + sent >= cap;
 
   async function shoot() {
-    if (!fnId) return setPicker(true);
-    if (full) return;
-    setShotNo((n) => n + 1);
     navigator.vibrate?.(12);
-    flyToCorner();
-    const v = videoRef.current;
-    if (!v || !v.videoWidth) return toast(tr("The camera isn't ready yet - try again."), "error");
-    // Count it straight away; the frame is resized in the background (the
-    // screen never freezes) and then saved to the phone's upload queue.
+    if (!gallery || !b.functions.length)
+      return toast(!gallery ? tr("The family hasn't opened the photo gallery.") : tr("The gallery opens once the family adds the functions."), "error");
+    if (full) return toast(isAdmin(b.me) ? "Photo space is full - add more from Pack & payments." : tr("This wedding's photo space is full. Please let the family know - they can add more."), "error");
+    if (status === "denied" || status === "unavailable" || status === "busy" || status === "nocamera") return nativeRef.current?.click();
+    const fid = fnId ?? fallback?.id ?? null;
+    // Shutter feedback at once, even if the camera is still opening.
+    setShotNo((n) => n + 1);
+    const v = await readyVideo();
+    if (!v) return toast(tr("The camera isn't ready yet - try again."), "error");
+    // Count it straight away. Grabbing the frame is instant; it is resized in
+    // the background (the screen never freezes) and then saved to the phone's
+    // upload queue.
     setSent((n) => n + 1);
-    const fid = fnId;
+    const crop = previewCrop(v);
+    const { preview, photo } = captureFrame(v, mirror, crop ?? undefined);
+    if (crop) flyToCorner(preview, crop);
+    setInflight((n) => n + 1);
     try {
-      const photo = await processFrame(v, facing === "user");
-      setShots((s) => [URL.createObjectURL(photo.thumb), ...s].slice(0, 6));
-      await enqueueProcessed(b.wedding.id, photo, { functionId: fid });
+      const p = await photo;
+      setShots((s) => {
+        s.slice(5).forEach((u) => URL.revokeObjectURL(u));
+        return [URL.createObjectURL(p.thumb), ...s.slice(0, 5)];
+      });
+      await enqueueProcessed(b.wedding.id, p, { functionId: fid });
     } catch {
       setSent((n) => Math.max(0, n - 1));
-      toast(tr("The camera isn't ready yet - try again."), "error");
+      toast(tr("That photo couldn't be saved - please take it again."), "error");
+    } finally {
+      setInflight((n) => Math.max(0, n - 1));
     }
+  }
+
+  /** What the viewfinder shows of the frame (the video fills it, cropped to fit), for the flying print. */
+  function previewCrop(v: HTMLVideoElement): PreviewCrop | null {
+    const view = viewRef.current;
+    if (!v.videoWidth || !view || !thumbRef.current || !flyRef.current || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return null;
+    const V = view.getBoundingClientRect();
+    if (!V.width || !V.height) return null;
+    const scale = Math.max(V.width / v.videoWidth, V.height / v.videoHeight);
+    const sw = V.width / scale;
+    const sh = V.height / scale;
+    const k = Math.min(1, 360 / V.width);
+    return { sx: (v.videoWidth - sw) / 2, sy: (v.videoHeight - sh) / 2, sw, sh, w: Math.round(V.width * k), h: Math.round(V.height * k) };
   }
 
   /**
    * The shot, as a small white-bordered print, flies from the viewfinder into
-   * the last-photo corner. Drawn from the live video at once (small, so it's
-   * cheap), so it never waits for the full-size photo.
+   * the last-photo corner. The print is drawn in the background worker (a
+   * small preview of the frame, ready within a few frames), so the tap never
+   * waits for it; the flight starts faded out, so it's there in time.
    */
-  function flyToCorner() {
-    const v = videoRef.current;
-    const view = viewRef.current;
+  function flyToCorner(preview: Promise<ImageBitmap | null>, crop: PreviewCrop) {
     const thumb = thumbRef.current;
     const host = flyRef.current;
-    if (!v?.videoWidth || !view || !thumb || !host || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    const V = view.getBoundingClientRect();
-    const T = thumb.getBoundingClientRect();
-    if (!V.width || !V.height) return;
-    // What the viewfinder shows (the video fills it, cropped to fit).
-    const scale = Math.max(V.width / v.videoWidth, V.height / v.videoHeight);
-    const sw = V.width / scale;
-    const sh = V.height / scale;
-    const c = document.createElement("canvas");
-    const k = Math.min(1, 360 / V.width);
-    c.width = Math.round(V.width * k);
-    c.height = Math.round(V.height * k);
-    const ctx = c.getContext("2d");
-    if (!ctx) return;
-    if (facing === "user") {
-      ctx.translate(c.width, 0);
-      ctx.scale(-1, 1);
+    if (!thumb || !host) {
+      void preview.then((bmp) => bmp?.close());
+      return;
     }
-    ctx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+    const T = thumb.getBoundingClientRect();
+    const c = document.createElement("canvas");
+    c.width = crop.w;
+    c.height = crop.h;
+    void preview.then((bmp) => {
+      if (!bmp) return c.remove();
+      c.getContext("2d")?.drawImage(bmp, 0, 0, c.width, c.height);
+      bmp.close();
+    });
     c.className = "absolute inset-0 h-full w-full rounded-[18px] ring-[6px] ring-white shadow-2xl";
     host.replaceChildren(c);
     // Moves as fractions of the print's own size, so this stays right inside the zoomed laptop frame.
@@ -182,9 +313,11 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
   }
 
   async function onFiles(files: FileList | null, fromCamera: boolean) {
-    if (!files?.length || !fnId) return;
+    if (!files?.length) return;
+    const fid = fnId ?? fallback?.id ?? null;
+    if (!fid) return toast(tr("The gallery opens once the family adds the functions."), "error");
     const list = Array.from(files);
-    await enqueue(b.wedding.id, list, { functionId: fnId, fromCamera });
+    await enqueue(b.wedding.id, list, { functionId: fid, fromCamera });
     setSent((n) => n + list.length);
     toast(list.length === 1 ? tr("Added to the gallery") : tr("{n} photos added to the gallery", { n: list.length }));
   }
@@ -224,7 +357,16 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
 
       {/* viewfinder */}
       <div ref={viewRef} className="relative flex-1 overflow-hidden">
-        <video ref={videoRef} playsInline muted autoPlay className={`h-full w-full object-cover ${facing === "user" ? "-scale-x-100" : ""}`} />
+        <video
+          ref={videoRef}
+          playsInline
+          muted
+          autoPlay
+          disablePictureInPicture
+          // iPhones can pause the viewfinder (Control Centre, a notification): keep it running.
+          onPause={() => { if (streamRef.current?.active) void videoRef.current?.play().catch(() => {}); }}
+          className={`h-full w-full object-cover ${mirror ? "-scale-x-100" : ""}`}
+        />
         {/* A carved jharokha frame on screen only - photos are saved exactly as taken. */}
         {status === "live" && <ViewfinderFrame />}
         {shotNo > 0 && (
@@ -247,6 +389,15 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
             <button className="btn btn-gold mt-5" onClick={() => nativeRef.current?.click()}><IconCamera className="h-5 w-5" /> {tr("Use phone camera")}</button>
             <button className="mt-3 text-sm text-white/80 underline" onClick={() => void start()}>{tr("Try again")}</button>
           </Overlay>
+        ) : status === "busy" ? (
+          <Overlay title={tr("The camera is busy")} body={tr("Another app may be using the camera. Close it, then try again - or use your phone's camera.")}>
+            <button className="btn btn-gold mt-5" onClick={() => void start()}>{tr("Try again")}</button>
+            <button className="mt-3 text-sm text-white/80 underline" onClick={() => nativeRef.current?.click()}>{tr("Use phone camera")}</button>
+          </Overlay>
+        ) : status === "nocamera" ? (
+          <Overlay title={tr("No camera found")} body={tr("This device didn't offer a camera. You can still add photos from your gallery.")}>
+            <button className="btn btn-gold mt-5" onClick={() => pickRef.current?.click()}><IconImage className="h-5 w-5" /> {tr("Choose photos")}</button>
+          </Overlay>
         ) : status === "unavailable" ? (
           <Overlay title={tr("Use your phone's camera")} body={tr("This browser can't show the camera inside the app.")}>
             <button className="btn btn-gold mt-5" onClick={() => nativeRef.current?.click()}><IconCamera className="h-5 w-5" /> {tr("Open camera")}</button>
@@ -254,7 +405,22 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
         ) : null}
         {sent > 0 && (
           <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/55 px-4 py-1.5 text-sm backdrop-blur" aria-live="polite">
-            {tr("{n} sent to {name}", { n: sent, name: chosen ? tr(chosen.name) : "" })} · {q.waiting ? tr("{n} uploading", { n: q.waiting }) : tr("all uploaded")}
+            {tr("{n} sent to {name}", { n: sent, name: chosen ? tr(chosen.name) : "" })} · {q.waiting + inflight ? (online ? tr("{n} uploading", { n: q.waiting + inflight }) : tr("{n} waiting for signal", { n: q.waiting + inflight })) : tr("all uploaded")}
+          </div>
+        )}
+        {status === "live" && lenses.length > 1 && (
+          <div role="radiogroup" aria-label="Cameras" className="absolute inset-x-0 bottom-14 z-[6] flex justify-center gap-2 px-4">
+            {lenses.map((c) => (
+              <button
+                key={c.id}
+                role="radio"
+                aria-checked={c.id === active.id}
+                onClick={() => choose(c)}
+                className={`tap h-9 min-w-9 rounded-full px-3 text-[13px] font-medium backdrop-blur ${c.id === active.id ? "bg-gold-light text-black" : "bg-black/45 text-white ring-1 ring-white/30"}`}
+              >
+                {chipText(c)}
+              </button>
+            ))}
           </div>
         )}
         <div ref={flyRef} className="pointer-events-none absolute inset-[12%] z-[5]" aria-hidden="true" />
@@ -272,13 +438,13 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
         </button>
         <button
           onClick={() => void shoot()}
-          disabled={status !== "live" || !gallery}
+          aria-disabled={!gallery}
           aria-label="Take photo"
-          className="tap grid h-20 w-20 place-items-center rounded-full ring-4 ring-gold-light [--tap-scale:0.9] disabled:opacity-40"
+          className="tap grid h-20 w-20 place-items-center rounded-full ring-4 ring-gold-light [--tap-scale:0.9] aria-disabled:opacity-40"
         >
           <span key={shotNo} className={`h-16 w-16 rounded-full bg-gradient-to-b from-white to-gold-pale ${shotNo ? "shutter-press" : ""}`} />
         </button>
-        <button onClick={() => setFacing((f) => (f === "environment" ? "user" : "environment"))} aria-label="Switch camera" className="tap grid h-14 w-14 place-items-center rounded-full bg-white/10">
+        <button onClick={switchCamera} aria-label="Switch camera" className="tap grid h-14 w-14 place-items-center rounded-full bg-white/10">
           <IconRefresh className="h-7 w-7" />
         </button>
       </div>
@@ -291,7 +457,7 @@ export function CameraSheet({ open, onClose, presetFunctionId }: { open: boolean
               {b.functions.map((f) => (
                 <button key={f.id} onClick={() => { setFnId(f.id); setPicker(false); }} className={`flex w-full items-center justify-between rounded-2xl px-4 py-3.5 text-left ${f.id === fnId ? "bg-gold-light text-bg-deeper" : "bg-white/8 text-primary-ink"}`}>
                   <span className="font-display text-xl">{tr(f.name)}</span>
-                  {auto?.id === f.id && <span className="text-xs">happening now</span>}
+                  {auto?.id === f.id && <span className="text-xs">{tr("happening now")}</span>}
                 </button>
               ))}
             </div>
@@ -323,4 +489,19 @@ function Overlay({ title, body, children }: { title: string; body?: string; chil
       {children}
     </div>
   );
+}
+
+function useOnline() {
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    const set = () => setOn(navigator.onLine);
+    set();
+    window.addEventListener("online", set);
+    window.addEventListener("offline", set);
+    return () => {
+      window.removeEventListener("online", set);
+      window.removeEventListener("offline", set);
+    };
+  }, []);
+  return on;
 }

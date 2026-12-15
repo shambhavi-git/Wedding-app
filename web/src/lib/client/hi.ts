@@ -392,4 +392,18 @@ export const HI: Record<string, string> = {
   "No signal - showing the photos from when you were last online.": "नेटवर्क नहीं है - आख़िरी बार देखी गई फ़ोटो दिखा रहे हैं।",
   "Open photo {n} by {name}": "{name} की फ़ोटो {n} खोलें",
   "Open photo {n} by {name} (hidden)": "{name} की फ़ोटो {n} खोलें (छिपी हुई)",
+  // ---------------------------------------------------------------- camera: lenses, no function on, problems
+  "Nothing is on right now - photos go to {name}. Tap the name to change.": "अभी कोई रस्म नहीं चल रही - फ़ोटो {name} में जाएँगी। बदलने के लिए नाम पर टैप करें।",
+  Zoom: "ज़ूम",
+  "Lens {n}": "लेंस {n}",
+  Selfie: "सेल्फ़ी",
+  "Camera {n}": "कैमरा {n}",
+  "That photo couldn't be saved - please take it again.": "यह फ़ोटो सेव नहीं हो पाई - कृपया दोबारा लें।",
+  "The camera is busy": "कैमरा अभी व्यस्त है",
+  "Another app may be using the camera. Close it, then try again - or use your phone's camera.": "शायद कोई दूसरा ऐप कैमरा इस्तेमाल कर रहा है। उसे बंद करके फिर कोशिश करें - या फ़ोन का कैमरा इस्तेमाल करें।",
+  "No camera found": "कोई कैमरा नहीं मिला",
+  "This device didn't offer a camera. You can still add photos from your gallery.": "इस डिवाइस पर कैमरा नहीं मिला। आप अपनी गैलरी से फ़ोटो जोड़ सकते हैं।",
+  "Choose photos": "फ़ोटो चुनें",
+  "{n} waiting for signal": "{n} सिग्नल का इंतज़ार कर रही हैं",
+  "happening now": "अभी चल रहा है",
 };
